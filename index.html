@@ -1,0 +1,2984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>The Women's Co-op — Provo West Co-op, 1869 · 466 West Center Street</title>
+<style>
+  :root {
+    --parchment: #f4efe4;
+    --parchment-translucent: rgba(244, 239, 228, 0.94);
+    --parchment-dark: #e5dcc8;
+    --ink: #241f1a;
+    --ink-soft: #544b41;
+    --ink-muted: #7a6f62;
+    --brick: #8c3b2b;
+    --brick-light: #ab4c39;
+    --adobe: #b08a62;
+    --brass: #946d32;
+    --border: rgba(58, 48, 38, 0.22);
+    --border-strong: rgba(58, 48, 38, 0.44);
+    --tier-doc: #29593b;
+    --tier-doc-bg: rgba(41, 89, 59, 0.13);
+    --tier-typ: #8a5c18;
+    --tier-typ-bg: rgba(138, 92, 24, 0.14);
+    --tier-inf: #6e4558;
+    --tier-inf-bg: rgba(110, 69, 88, 0.13);
+    --shadow: 0 10px 30px rgba(24, 18, 12, 0.22);
+    --serif: Georgia, 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1c1916;
+    color: var(--ink);
+    font-family: var(--serif);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  #canvas-wrap { position: fixed; inset: 0; z-index: 1; }
+  canvas#gl { width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* Loading Plaque */
+  #loader {
+    position: fixed; inset: 0; z-index: 100;
+    background: var(--parchment);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; padding: 24px; text-align: center;
+    transition: opacity 0.65s ease, visibility 0.65s ease;
+  }
+  #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  #loader .rule { width: 130px; height: 1px; background: var(--brick); opacity: 0.65; }
+  #loader .kicker { font-family: var(--sans); font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--brick); }
+  #loader h1 { font-size: clamp(1.5rem, 3.2vw, 2.35rem); font-weight: normal; letter-spacing: 0.06em; color: var(--ink); }
+  #loader p { font-style: italic; color: var(--ink-soft); font-size: 0.96rem; max-width: 460px; line-height: 1.45; }
+  #loader .bar-wrap { width: 220px; height: 3px; background: var(--parchment-dark); overflow: hidden; margin-top: 6px; }
+  #loader .bar { width: 45%; height: 100%; background: var(--brick); animation: slide 1.3s infinite ease-in-out; }
+  @keyframes slide { 0%{transform:translateX(-100%)} 100%{transform:translateX(260%)} }
+
+  /* 3D Projected Labels Layer */
+  #labels-layer { position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; }
+
+  .hotspot-pin {
+    position: absolute; transform: translate(-50%, -50%);
+    pointer-events: auto; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: opacity 0.22s ease;
+  }
+  .hotspot-dot {
+    width: 25px; height: 25px; border-radius: 50%;
+    background: var(--parchment-translucent);
+    border: 1.5px solid var(--brick);
+    box-shadow: 0 2px 9px rgba(0, 0, 0, 0.34);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--serif); font-size: 11px; font-weight: bold; color: var(--brick);
+    transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease;
+  }
+  .hotspot-pin:hover .hotspot-dot, .hotspot-pin.active .hotspot-dot {
+    background: var(--brick); color: var(--parchment); transform: scale(1.14);
+  }
+  .hotspot-tag {
+    background: rgba(36, 31, 26, 0.88); color: var(--parchment);
+    font-family: var(--sans); font-size: 11px; letter-spacing: 0.02em;
+    padding: 3px 8px; border-radius: 2px; white-space: nowrap;
+    border-left: 2px solid var(--brass);
+    opacity: 0; pointer-events: none; transform: translateX(-4px);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+  }
+  .hotspot-pin:hover .hotspot-tag, .hotspot-pin.active .hotspot-tag { opacity: 1; transform: translateX(0); }
+
+  /* Architectural Layer Callout Labels (Cutaway / X-Ray) */
+  .layer-callout {
+    position: absolute; transform: translate(-50%, -50%);
+    pointer-events: none;
+    padding: 5px 10px; border-radius: 2px;
+    font-family: var(--sans); font-size: 10.5px; letter-spacing: 0.05em;
+    text-transform: uppercase; white-space: nowrap;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.32);
+    display: flex; flex-direction: column; gap: 2px;
+    transition: opacity 0.25s ease;
+  }
+  .layer-callout.adobe-tag {
+    background: rgba(94, 65, 38, 0.92);
+    border: 1px solid #e6c79c;
+    color: #fdf6ea;
+  }
+  .layer-callout.brick-tag {
+    background: rgba(118, 44, 31, 0.92);
+    border: 1px solid #f5cab8;
+    color: #fdf6ea;
+  }
+  .layer-callout .subline {
+    font-family: var(--serif); font-style: italic; text-transform: none;
+    font-size: 10.5px; letter-spacing: 0; opacity: 0.9;
+  }
+
+  /* Masthead (Top Left) */
+  #masthead {
+    position: fixed; top: 14px; left: 14px; z-index: 25;
+    background: var(--parchment-translucent);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    padding: 11px 16px 10px;
+    max-width: 350px;
+    backdrop-filter: blur(6px);
+  }
+  #masthead .kicker {
+    font-family: var(--sans); font-size: 10px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--brick); margin-bottom: 3px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  #masthead h1 { font-size: 1.24rem; font-weight: normal; letter-spacing: 0.03em; line-height: 1.15; }
+  #masthead .sub { font-size: 0.78rem; font-style: italic; color: var(--ink-soft); margin-top: 3px; line-height: 1.32; }
+  #masthead .era-banner {
+    margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--border);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    font-size: 0.77rem; color: var(--ink);
+  }
+  #masthead .era-year-badge {
+    font-family: var(--sans); font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
+    color: var(--parchment); background: var(--brick); padding: 1px 7px; border-radius: 2px;
+  }
+  #masthead.compact .sub, #masthead.compact .era-banner { display: none; }
+
+  .icon-btn {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--ink-soft); cursor: pointer; font-size: 11px;
+    padding: 2px 7px; font-family: var(--sans); border-radius: 2px;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .icon-btn:hover { background: var(--parchment-dark); color: var(--ink); }
+
+  /* Folio Tabs (Top Right) */
+  #folio-tabs {
+    position: fixed; top: 14px; right: 14px; z-index: 25;
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+  }
+  .folio-btn {
+    background: var(--parchment-translucent);
+    border: 1px solid var(--border-strong);
+    color: var(--ink); font-family: var(--serif); font-size: 12.5px;
+    padding: 7px 12px; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+    backdrop-filter: blur(6px);
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .folio-btn:hover { background: var(--parchment-dark); }
+  .folio-btn.active { background: var(--ink); color: var(--parchment); border-color: var(--ink); }
+
+  /* Right Slide-Out Museum Drawer */
+  #drawer {
+    position: fixed; top: 56px; right: 14px; bottom: 92px; width: min(440px, calc(100vw - 28px));
+    z-index: 30;
+    background: var(--parchment-translucent);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    display: flex; flex-direction: column;
+    transform: translateX(calc(100% + 24px));
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  #drawer.open { transform: translateX(0); pointer-events: auto; }
+  #drawer-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-bottom: 1px solid var(--border-strong);
+    background: rgba(229, 220, 200, 0.55);
+  }
+  #drawer-title { font-size: 1.08rem; font-weight: normal; letter-spacing: 0.03em; }
+  #drawer-close {
+    background: none; border: none; font-size: 20px; line-height: 1;
+    color: var(--ink-soft); cursor: pointer; padding: 2px 6px;
+  }
+  #drawer-close:hover { color: var(--brick); }
+  #drawer-body {
+    flex: 1; overflow-y: auto; padding: 15px 17px 20px;
+    font-size: 0.89rem; line-height: 1.56; color: var(--ink);
+    user-select: text;
+  }
+  #drawer-body h3 {
+    font-size: 0.98rem; font-weight: normal; letter-spacing: 0.04em;
+    color: var(--brick); margin: 14px 0 6px; padding-bottom: 3px;
+    border-bottom: 1px solid var(--border);
+  }
+  #drawer-body h3:first-child { margin-top: 0; }
+  #drawer-body p { margin-bottom: 9px; }
+  #drawer-body ul { padding-left: 18px; margin-bottom: 10px; }
+  #drawer-body li { margin-bottom: 5px; }
+  #drawer-body a { color: var(--brick); text-decoration: underline; text-underline-offset: 2px; }
+  #drawer-body a:hover { color: var(--ink); }
+
+  /* Accuracy Tier Badges */
+  .tier {
+    display: inline-block; font-family: var(--sans); font-size: 9.5px; font-weight: 700;
+    letter-spacing: 0.09em; text-transform: uppercase;
+    padding: 2px 6px; border-radius: 2px; vertical-align: middle;
+  }
+  .tier-doc { color: var(--tier-doc); background: var(--tier-doc-bg); border: 1px solid rgba(41, 89, 59, 0.34); }
+  .tier-typ { color: var(--tier-typ); background: var(--tier-typ-bg); border: 1px solid rgba(138, 92, 24, 0.34); }
+  .tier-inf { color: var(--tier-inf); background: var(--tier-inf-bg); border: 1px solid rgba(110, 69, 88, 0.34); }
+
+  .ledger-row {
+    border-bottom: 1px solid var(--border);
+    padding: 8px 0;
+  }
+  .ledger-row:last-child { border-bottom: none; }
+  .ledger-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+  .ledger-head strong { font-size: 0.87rem; color: var(--ink); }
+  .ledger-note { font-size: 0.82rem; color: var(--ink-soft); line-height: 1.44; }
+  .conflict-box {
+    background: rgba(140, 59, 43, 0.08);
+    border: 1px solid rgba(140, 59, 43, 0.32);
+    border-left: 3px solid var(--brick);
+    padding: 10px 12px; margin: 10px 0; font-size: 0.83rem; line-height: 1.48;
+  }
+
+  /* Sepia Photo Plates (Muse placeholders) */
+  .photo-plate {
+    border: 1px solid var(--border-strong);
+    background: #efe7d5;
+    padding: 10px; margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+  .sepia-frame {
+    position: relative; width: 100%; aspect-ratio: 16 / 10;
+    background: radial-gradient(ellipse at center, #d9c5a0 0%, #b5986e 62%, #7c6142 100%);
+    border: 1px solid #6e5538;
+    overflow: hidden; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    padding: 14px; color: #362718;
+  }
+  .sepia-frame::before {
+    content: ""; position: absolute; inset: 5px;
+    border: 1px dashed rgba(54, 39, 24, 0.36); pointer-events: none;
+  }
+  .sepia-frame .plate-num {
+    font-family: var(--sans); font-size: 9.5px; letter-spacing: 0.16em;
+    text-transform: uppercase; opacity: 0.78; margin-bottom: 5px;
+  }
+  .sepia-frame .plate-motif {
+    font-size: 1.05rem; font-style: italic; margin-bottom: 5px;
+  }
+  .sepia-frame .plate-placeholder-tag {
+    font-family: var(--sans); font-size: 9px; letter-spacing: 0.08em;
+    text-transform: uppercase; background: rgba(54, 39, 24, 0.14);
+    padding: 2px 7px; border-radius: 2px;
+  }
+  .photo-caption { margin-top: 8px; font-size: 0.82rem; line-height: 1.45; color: var(--ink); }
+  .photo-credit { margin-top: 4px; font-family: var(--sans); font-size: 10px; color: var(--ink-muted); }
+
+  /* Floating Hotspot Story Card */
+  #info-card {
+    position: fixed; left: 14px; bottom: 96px; width: min(390px, calc(100vw - 28px));
+    z-index: 28;
+    background: var(--parchment-translucent);
+    border: 1px solid var(--border-strong);
+    border-top: 3px solid var(--brick);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    padding: 13px 15px 12px;
+    display: none;
+  }
+  #info-card.visible { display: block; animation: cardIn 0.2s ease; }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  #info-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 7px; }
+  #info-card-title { font-size: 1.03rem; font-weight: normal; margin-top: 3px; color: var(--ink); line-height: 1.22; }
+  .card-body { font-size: 0.855rem; line-height: 1.5; color: var(--ink-soft); user-select: text; }
+  .card-body p { margin-bottom: 6px; }
+  .card-body p:last-child { margin-bottom: 0; }
+  .card-source {
+    margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-family: var(--sans); font-size: 10.5px; color: var(--ink-muted);
+  }
+  .card-action-btn {
+    background: var(--brick); color: var(--parchment); border: none;
+    padding: 4px 9px; font-family: var(--sans); font-size: 11px;
+    border-radius: 2px; cursor: pointer; white-space: nowrap;
+  }
+  .card-action-btn:hover { background: var(--brick-light); }
+
+  /* Walk Mode Hint & Mobile Controls */
+  #walk-hint {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 26;
+    background: rgba(36, 31, 26, 0.88); color: var(--parchment);
+    border: 1px solid rgba(244, 239, 228, 0.35);
+    padding: 6px 14px; font-family: var(--sans); font-size: 11.5px;
+    display: none; white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
+  }
+  #walk-hint.visible { display: block; }
+  #walk-hint kbd {
+    background: rgba(244, 239, 228, 0.18); padding: 1px 5px; border-radius: 2px;
+    font-family: var(--sans); font-size: 10.5px;
+  }
+
+  #mobile-stick {
+    position: fixed; left: 22px; bottom: 114px; z-index: 27;
+    width: 96px; height: 96px; border-radius: 50%;
+    background: rgba(36, 31, 26, 0.36); border: 1.5px solid rgba(244, 239, 228, 0.58);
+    display: none; touch-action: none;
+  }
+  #mobile-stick.visible { display: block; }
+  #mobile-stick-knob {
+    position: absolute; left: 50%; top: 50%; width: 38px; height: 38px;
+    margin: -19px 0 0 -19px; border-radius: 50%;
+    background: var(--parchment-translucent); border: 2px solid var(--brick);
+  }
+  #mobile-floor-btns {
+    position: fixed; right: 16px; bottom: 118px; z-index: 27;
+    display: none; flex-direction: column; gap: 6px;
+  }
+  #mobile-floor-btns.visible { display: flex; }
+
+  /* Peel Slider Floating Pill */
+  #peel-bar {
+    position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 26;
+    background: var(--parchment-translucent);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    padding: 7px 14px;
+    display: none; align-items: center; gap: 10px;
+    font-family: var(--sans); font-size: 11px; color: var(--ink);
+    backdrop-filter: blur(6px);
+  }
+  #peel-bar.visible { display: flex; }
+  #peel-slider { width: 150px; accent-color: var(--brick); cursor: pointer; }
+
+  /* Bottom Museum Controls Dock */
+  #dock-toggle-mobile { display: none; }
+  #dock-wrap {
+    position: fixed; left: 14px; right: 14px; bottom: 12px; z-index: 25;
+    display: flex; justify-content: center; pointer-events: none;
+  }
+  #dock {
+    pointer-events: auto;
+    background: var(--parchment-translucent);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    padding: 6px 9px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px;
+    max-width: 100%;
+  }
+  .dock-group {
+    display: flex; align-items: center; gap: 3px;
+    padding-right: 7px; border-right: 1px solid var(--border);
+  }
+  .dock-group:last-child { border-right: none; padding-right: 0; }
+  .dock-label {
+    font-family: var(--sans); font-size: 9.5px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--ink-muted); margin-right: 3px;
+  }
+  .btn {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--ink); font-family: var(--serif); font-size: 11.8px;
+    padding: 4px 8px; cursor: pointer; border-radius: 2px; white-space: nowrap;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+  .btn:hover { background: var(--parchment-dark); border-color: var(--border-strong); }
+  .btn.active { background: var(--brick); color: var(--parchment); border-color: var(--brick); }
+  .btn.sub-active { background: var(--ink); color: var(--parchment); border-color: var(--ink); }
+
+  .time-box { display: flex; align-items: center; gap: 5px; }
+  #time-slider { width: 78px; accent-color: var(--brass); cursor: pointer; }
+  #time-readout { font-family: var(--sans); font-size: 10.5px; color: var(--ink-soft); min-width: 56px; }
+
+  @media (max-width: 820px) {
+    #masthead { max-width: calc(100vw - 150px); padding: 8px 11px; }
+    #masthead h1 { font-size: 1.02rem; }
+    #folio-tabs { top: 10px; right: 10px; gap: 4px; }
+    .folio-btn { padding: 5px 8px; font-size: 11.5px; }
+    #dock-toggle-mobile {
+      display: inline-flex; position: fixed; left: 12px; bottom: 12px; z-index: 29;
+      background: var(--ink); color: var(--parchment); border: 1px solid var(--parchment);
+      padding: 7px 12px; font-family: var(--serif); font-size: 12px; cursor: pointer;
+    }
+    #dock-wrap { bottom: 52px; left: 10px; right: 10px; }
+    #dock.mobile-collapsed { display: none; }
+    #dock { max-height: 44vh; overflow-y: auto; padding: 8px; gap: 7px; }
+    .dock-group { border-right: none; padding-right: 0; flex-wrap: wrap; }
+    #info-card { bottom: 58px; max-height: 42vh; overflow-y: auto; }
+    #peel-bar { bottom: 58px; }
+    #walk-hint { top: 54px; font-size: 10.5px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="loader">
+  <div class="kicker">Walkable Museum Exhibit · Provo, Utah</div>
+  <div class="rule"></div>
+  <h1>THE WOMEN'S CO-OP · 1869</h1>
+  <p>Provo West Co-op · 466 West Center Street<br>Oldest Surviving Building of the Utah Cooperative Movement</p>
+  <div class="bar-wrap"><div class="bar"></div></div>
+</div>
+
+<div id="canvas-wrap"><canvas id="gl"></canvas></div>
+<div id="labels-layer"></div>
+
+<!-- Masthead -->
+<header id="masthead">
+  <div class="kicker">
+    <span>466 W. Center St. · Provo, Utah</span>
+    <button class="icon-btn" id="btn-masthead-toggle" title="Minimize masthead">&minus;</button>
+  </div>
+  <h1>The Women's Co-op</h1>
+  <p class="sub">Provo West Co-op · c. 1866 Adobe Core, 1869 Relief Society Store, c. 1890 Brick Facade</p>
+  <div class="era-banner">
+    <span class="era-year-badge" id="era-badge">1869</span>
+    <span id="era-caption">Adobe &amp; Wood Store · Women's Co-op Opens</span>
+  </div>
+</header>
+
+<!-- Top-Right Folio Tabs -->
+<nav id="folio-tabs" aria-label="Exhibit folios">
+  <button class="folio-btn" data-drawer="story">Story &amp; Sources</button>
+  <button class="folio-btn" data-drawer="ledger">Accuracy Ledger</button>
+  <button class="folio-btn" data-drawer="photos">Historic Photos</button>
+</nav>
+
+<!-- Slide-Out Museum Drawer -->
+<aside id="drawer" aria-hidden="true">
+  <div id="drawer-header">
+    <h2 id="drawer-title">Exhibit Folio</h2>
+    <button id="drawer-close" aria-label="Close panel">&times;</button>
+  </div>
+  <div id="drawer-body"></div>
+</aside>
+
+<!-- Walk Mode Banner & Touch Controls -->
+<div id="walk-hint">
+  <strong>Walk Mode</strong> — Move: <kbd>W A S D</kbd> / Arrows · Look: Drag · Walk through front door &amp; up rear stairs · <kbd>Esc</kbd> for Orbit
+</div>
+<div id="mobile-stick"><div id="mobile-stick-knob"></div></div>
+<div id="mobile-floor-btns">
+  <button class="folio-btn" id="btn-walk-up">&uarr; Upstairs</button>
+  <button class="folio-btn" id="btn-walk-down">&darr; Store Floor</button>
+</div>
+
+<!-- Brick-Skin Peel Slider -->
+<div id="peel-bar">
+  <span><strong>c. 1890 Brick Skin</strong></span>
+  <input type="range" id="peel-slider" min="0" max="100" value="72" aria-label="Peel brick facade">
+  <span id="peel-readout">72% peeled</span>
+  <span style="color:var(--adobe);font-weight:700;">c. 1866 Adobe Core</span>
+</div>
+
+<!-- Floating Hotspot Card -->
+<section id="info-card" aria-live="polite">
+  <div id="info-card-top">
+    <div>
+      <span id="info-card-tier" class="tier tier-doc">Documented</span>
+      <h3 id="info-card-title">Title</h3>
+    </div>
+    <button class="icon-btn" id="info-card-close">&times;</button>
+  </div>
+  <div class="card-body" id="info-card-body"></div>
+  <div class="card-source">
+    <span id="info-card-src">Source</span>
+    <button class="card-action-btn" id="info-card-action" style="display:none;">Action</button>
+  </div>
+</section>
+
+<!-- Mobile Dock Toggle -->
+<button id="dock-toggle-mobile">Controls &#9662;</button>
+
+<!-- Bottom Controls Dock -->
+<div id="dock-wrap">
+  <div id="dock">
+    <div class="dock-group" id="grp-era">
+      <span class="dock-label">Era</span>
+      <button class="btn active" data-era="1869">1869</button>
+      <button class="btn" data-era="1890">1890</button>
+      <button class="btn" data-era="1930">1930</button>
+      <button class="btn" data-era="today">Today</button>
+    </div>
+
+    <div class="dock-group" id="grp-cut">
+      <span class="dock-label">Cutaway</span>
+      <button class="btn sub-active" data-cut="none">Intact</button>
+      <button class="btn" data-cut="peel" title="Peel the c. 1890 brick facade to expose the c. 1866 adobe core">Peel Brick</button>
+      <button class="btn" data-cut="xray" title="X-ray brick skin over the adobe-and-wood core">X-Ray Core</button>
+      <button class="btn" data-cut="interior" title="Open the roof and east wall to inspect both store floors">Inside Store</button>
+    </div>
+
+    <div class="dock-group" id="grp-views">
+      <span class="dock-label">Views</span>
+      <button class="btn" data-view="street">Center St.</button>
+      <button class="btn" data-view="store">1869 Store</button>
+      <button class="btn" data-view="upstairs">Upstairs</button>
+      <button class="btn" data-view="aerial">Valley View</button>
+    </div>
+
+    <div class="dock-group" id="grp-mode">
+      <span class="dock-label">Mode</span>
+      <button class="btn sub-active" id="btn-orbit">Orbit</button>
+      <button class="btn" id="btn-walk">Walk</button>
+    </div>
+
+    <div class="dock-group" id="grp-layers">
+      <span class="dock-label">Exhibit</span>
+      <button class="btn active" id="btn-hotspots" title="Toggle historical story hotspots">Hotspots</button>
+      <button class="btn active" id="btn-people" title="Toggle Relief Society women and S. S. Jones figures">People</button>
+    </div>
+
+    <div class="dock-group" id="grp-light">
+      <button class="btn sub-active" id="btn-daydusk" title="Toggle Day vs. Lamplight Dusk">Day</button>
+      <div class="time-box">
+        <input type="range" id="time-slider" min="6.5" max="21.5" step="0.1" value="10.2" aria-label="Time of day">
+        <span id="time-readout">10:12 AM</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================================
+   THE WOMEN'S CO-OP — PROVO WEST CO-OP, 1869
+   466 West Center Street, Provo, Utah
+   ----------------------------------------------------------------------------
+   Coordinate System (True Scale: 1 Three.js unit = 1 foot):
+     Origin (0, 0, 0) = Ground level at center of the Provo West Co-op building.
+     +Z = South (Center Street, 132 ft wide right-of-way directly in front)
+     -Z = North (Rear lot: pioneer gardens, fruit orchards, alley)
+     -X = West  (Pioneer Park at 500 West & distant Utah Lake glint)
+     +X = East  (Center Street commercial strip & Wasatch Mountains)
+   ============================================================================ */
+
+const canvas = document.getElementById('gl');
+const labelsLayer = document.getElementById('labels-layer');
+
+// Renderer
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xdce4ee, 0.00058);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.35, 4200);
+camera.position.set(-46, 22, 82);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 4;
+controls.maxDistance = 420;
+controls.target.set(0, 12, 6);
+controls.update();
+
+// ============================================================================
+// EXHIBIT CONTENT: ERAS, HOTSPOTS, DRAWERS, ACCURACY LEDGER
+// ============================================================================
+
+const ERAS = {
+  '1869': {
+    badge: '1869',
+    caption: "Adobe & Wood Store · Women's Co-op Opens",
+    lightLabel: 'Kerosene Lamplight',
+  },
+  '1890': {
+    badge: '1890',
+    caption: 'New Brick Commercial Facade · Co-op Final Years',
+    lightLabel: 'Kerosene & Gas Lamps',
+  },
+  '1930': {
+    badge: '1930',
+    caption: 'Paved Center Street · Later Commercial Tenant',
+    lightLabel: 'Early Electric Lamps',
+  },
+  'today': {
+    badge: 'TODAY',
+    caption: 'Painted Brick · NRHP & Provo Historic Landmark',
+    lightLabel: 'Warm Modern Lighting',
+  },
+};
+
+const HOTSPOTS = [
+  {
+    id: 'stewart',
+    num: 1,
+    title: "Andrew J. Stewart's Store (c. 1866)",
+    tier: 'doc',
+    tierLabel: 'Documented',
+    pos: new THREE.Vector3(-12.5, 17, 22.8),
+    eras: ['1869', '1890', '1930', 'today'],
+    body: `<p><strong>Andrew J. Stewart</strong>, Provo's first merchant (who had kept a small store in his home since 1853), built this two-story, flat-roofed adobe-and-wood store on Center Street around 1866.</p>
+           <p>Historians recognize it as the first mercantile store of real importance in Utah County. Its thick sun-dried adobe walls and timber framing still survive inside today's brick exterior.</p>`,
+    source: 'NRHP #84002429; Provo Walking Tour Stop 8',
+    actionLabel: 'Reveal Adobe Core',
+    actionFn: () => activatePeelDemo(),
+  },
+  {
+    id: 'march24',
+    num: 2,
+    title: 'March 24, 1869 — The Relief Society Meeting',
+    tier: 'doc',
+    tierLabel: 'Documented',
+    pos: new THREE.Vector3(0, 11.2, 24.4),
+    eras: ['1869', '1890', '1930', 'today'],
+    body: `<p>On <strong>March 24, 1869</strong>, the women of the Provo Relief Society met with local ward leaders to join the new cooperative movement. Rather than opening four tiny ward shops, they pooled their capital into one unified enterprise.</p>
+           <p>They purchased Stewart's Center Street building and opened what Provo residents affectionately called the <em>"Female Store"</em> and the <em>"Women's Co-op"</em> before it became widely known as the <strong>West Co-op</strong>.</p>`,
+    source: 'NRHP #84002429; Provo Co-op Records',
+    actionLabel: 'Step Inside Store',
+    actionFn: () => jumpToView('store'),
+  },
+  {
+    id: 'profit',
+    num: 3,
+    title: 'First Months\u2019 Profit: $254.15 & Dividends',
+    tier: 'doc',
+    tierLabel: 'Documented',
+    pos: new THREE.Vector3(-8.2, 4.6, 5.5),
+    interior: true,
+    eras: ['1869', '1890', '1930', 'today'],
+    body: `<p>In its first months of operation (roughly three months), the Women's Co-op cleared a documented net profit of <strong>$254.15</strong> — allowing the store to return dividends to its cooperative shareholders.</p>
+           <p>Because the transcontinental railroad arrived in Utah in May 1869, the West Co-op acquired fresh wholesale goods cheaper than the older East Co-op, which had bought existing wagon-freighted inventory. <em>Note:</em> While territorial Utah co-ops commonly issued store scrip and trade credit alongside dividends, specific Provo West Co-op scrip denominations are tagged <strong>Period-Typical</strong> rather than individually documented here.</p>`,
+    source: 'NRHP #84002429; Utah Co-op History',
+    actionLabel: 'Open Accuracy Ledger',
+    actionFn: () => openDrawer('ledger'),
+  },
+  {
+    id: 'jones',
+    num: 4,
+    title: 'Samuel S. Jones & the Women of the Relief Society',
+    tier: 'doc',
+    tierLabel: 'Documented',
+    pos: new THREE.Vector3(6.8, 5.6, -2.5),
+    interior: true,
+    eras: ['1869', '1890'],
+    body: `<p><strong>Samuel S. Jones</strong> — merchant, pioneer, future Provo mayor, and co-organizer of Provo's cooperative movement with David John and A. O. Smoot — was appointed manager of the Women's Co-op.</p>
+           <p>The enterprise was backed, capitalized, and steered by <strong>the women of the Provo Relief Society</strong>. Because the NRHP nomination does not preserve a full roster of the individual women clerking behind the counters in 1869, this exhibit honors them collectively without inventing names.</p>`,
+    source: 'NRHP #84002429; Provo City History',
+  },
+  {
+    id: 'zcmi',
+    num: 5,
+    title: 'East vs. West Co-op & Z.C.M.I. Origins',
+    tier: 'doc',
+    tierLabel: 'Documented',
+    pos: new THREE.Vector3(14.6, 8.2, 24.5),
+    eras: ['1869', '1890'],
+    body: `<p>After Brigham Young urged Latter-day Saints in 1867 to trade cooperatively, <strong>Samuel S. Jones, David John, and A. O. Smoot</strong> launched Provo's cooperative system in late 1868 — <strong>before Z.C.M.I.</strong> opened its doors in Salt Lake City.</p>
+           <p>Provo's <em>East Co-op</em> bought Kimball &amp; Lawrence's local stock, while the Relief Society's <em>West Co-op</em> opened in March 1869 and formally incorporated in <strong>January 1871</strong> (ahead of the East Co-op's April 1871 incorporation). Both drew wholesale goods once Z.C.M.I. grew into the parent institution.</p>`,
+    source: 'NRHP #84002429; Wikipedia / BYU Archives',
+  },
+  {
+    id: 'brickwrap',
+    num: 6,
+    title: 'The c. 1890 Brick Wrapping',
+    tier: 'doc',
+    tierLabel: 'Documented',
+    pos: new THREE.Vector3(0, 26.8, 24.8),
+    eras: ['1890', '1930', 'today'],
+    body: `<p>Around <strong>1890</strong>, Sanborn maps and architectural evidence record the co-op wrapping Stewart's adobe-and-wood core in a formal <strong>three-bay brick Early Commercial facade</strong>.</p>
+           <p>Documented Victorian Eclectic details include <strong>round Tuscan columns on pedestals</strong> framing the recessed entry, second-floor double-hung sash windows, and a roofline cornice with <strong>symmetrically aligned dentils and consoles</strong>. Ironically, the renovation came just before the co-op movement faded and the store closed.</p>`,
+    source: 'NRHP #84002429 (Jill Thorley-Warnick, 1984)',
+    actionLabel: 'Peel Brick Skin',
+    actionFn: () => activatePeelDemo(),
+  },
+  {
+    id: 'goods',
+    num: 7,
+    title: '1869 General Store Dry Goods & Provisions',
+    tier: 'typ',
+    tierLabel: 'Period-Typical',
+    pos: new THREE.Vector3(-2.5, 4.8, -8.5),
+    interior: true,
+    eras: ['1869', '1890'],
+    body: `<p>Long wooden counters, ceiling-high shelving, bolts of calico and wool cloth, leather boots, cast-iron hardware, flour and cracker barrels, hanging kerosene lamps, and a central potbelly stove recreate a working 1869 Utah Territory general store.</p>
+           <p>Because no surviving shelf inventory lists every item on the West Co-op's counters in 1869, specific merchandise arrangements and counter carpentry are tagged <strong>Period-Typical</strong> and <strong>Inferred</strong>.</p>`,
+    source: '1860s Utah Territorial Mercantile Inventories',
+  },
+  {
+    id: 'upstairs',
+    num: 8,
+    title: 'Upstairs Storage & Relief Society Space',
+    tier: 'inf',
+    tierLabel: 'Inferred',
+    pos: new THREE.Vector3(2.2, 18.2, 6.5),
+    interior: true,
+    eras: ['1869', '1890'],
+    body: `<p>Historical records confirm the c. 1866 building stood <strong>two stories tall</strong> with a flat roof, but do not specify the exact interior partition of the upper floor.</p>
+           <p>Here the upper story is recreated — and explicitly tagged <strong>Inferred</strong> — as a sunlit front Relief Society &amp; co-op meeting room overlooking Center Street, paired with bulk shipping crates and dry-goods storage in the north rear loft.</p>`,
+    source: 'Inferred from 2-story commercial typology',
+    actionLabel: 'Inspect Upstairs',
+    actionFn: () => jumpToView('upstairs'),
+  },
+  {
+    id: 'landmark',
+    num: 9,
+    title: 'Oldest Surviving Co-op & Landmark Status',
+    tier: 'doc',
+    tierLabel: 'Documented',
+    pos: new THREE.Vector3(-10.8, 5.4, 24.2),
+    eras: ['1930', 'today'],
+    body: `<p>The Provo West Co-op is the <strong>oldest surviving example</strong> of the cooperative mercantile stores that shaped 19th-century Utah.</p>
+           <p>Listed on the <strong>National Register of Historic Places</strong> (July 13, 1984, #84002429) and designated a <strong>Provo City Historic Landmark</strong> (1996). Later tenants include <em>Utah Appliance Company</em> (documented by 1984), with recent sources variously associating the block with <em>Pioneer Book</em> (450 W. Center, adjacent) and <em>Foxglove Flowers &amp; Gifts</em> (466 W. Center).</p>`,
+    source: 'NRHP #84002429; Provo Historic Landmarks Register',
+    actionLabel: 'See Tenant Notes',
+    actionFn: () => openDrawer('ledger'),
+  },
+];
+
+const DRAWER_CONTENT = {
+  story: {
+    title: 'Story & Historical Sources',
+    html: `
+      <h3>Why This Modest Building Matters</h3>
+      <p>Standing quietly at <strong>466 West Center Street</strong> just east of Pioneer Park, this two-story storefront is the <strong>oldest surviving building</strong> of the Utah cooperative mercantile movement — and a monument to the economic initiative of Provo's women.</p>
+      <h3>From Pioneer Merchant to Women's Co-op</h3>
+      <p><strong>Andrew J. Stewart</strong>, who had opened Provo's first store inside his home in 1853, erected this flat-roofed wood-and-adobe building around <strong>1866</strong>. It was the first store of real consequence in Utah County.</p>
+      <p>In <strong>1867</strong>, Brigham Young urged Latter-day Saints to organize cooperative stores to keep community wealth at home ahead of the transcontinental railroad. In late <strong>1868</strong>, Provo leaders <strong>Samuel S. Jones, David John, and A. O. Smoot</strong> launched the church-wide cooperative system right here in Provo — <em>before</em> Z.C.M.I. opened in Salt Lake City.</p>
+      <p>On <strong>March 24, 1869</strong>, the women of the Provo Relief Society gathered and decided not to split into four tiny ward shops, but to pool their resources into one strong store. They purchased Stewart's Center Street building with S. S. Jones as manager. Townsfolk called it the <em>"Female Store"</em> and the <em>"Women's Co-op"</em> before the name <strong>West Co-op</strong> took hold.</p>
+      <h3>Success, Brick Facade &amp; Survival</h3>
+      <p>Buying fresh merchandise after the railroad lowered freight costs, the West Co-op out-earned the older East Co-op, posting <strong>$254.15 profit</strong> in its first months and formally incorporating in <strong>January 1871</strong>.</p>
+      <p>Around <strong>1890</strong>, the co-op wrapped its pioneer adobe core in a stylish Early Commercial brick facade with Tuscan entryway columns and a dentiled, bracketed cornice — shortly before the cooperative era waned and the store closed. Listed on the National Register in <strong>1984</strong> and as a Provo Historic Landmark in <strong>1996</strong>, the adobe core still stands hidden inside its brick skin.</p>
+      <h3>Primary &amp; Archival Sources</h3>
+      <ul>
+        <li><a href="https://npgallery.nps.gov/NRHP/GetAsset/NRHP/84002429_text" target="_blank" rel="noopener">National Register Nomination #84002429</a> (Jill Thorley-Warnick, April 1984)</li>
+        <li><a href="https://en.wikipedia.org/wiki/Provo_West_Co-op" target="_blank" rel="noopener">Provo West Co-op — Historical Summary</a></li>
+        <li><a href="https://provo.com/living/center-street-provo-historic-walking-tour/" target="_blank" rel="noopener">Center Street Provo Historic Walking Tour — Stop 8</a></li>
+        <li><a href="https://npgallery.nps.gov/NRHP/GetAsset/NRHP/80003980_text" target="_blank" rel="noopener">Provo Downtown Historic District Nomination #80003980</a></li>
+        <li><a href="https://contentdm.lib.byu.edu/" target="_blank" rel="noopener">BYU Digital Collections</a> (Search: <em>"West Co-op Provo"</em>)</li>
+        <li><a href="https://collections.lib.utah.edu/" target="_blank" rel="noopener">Utah State Historical Society Photographs</a></li>
+        <li>Sanborn Fire Insurance Maps of Provo, Utah (Library of Congress, 1888–1890 footprint &amp; masonry shift)</li>
+      </ul>
+    `,
+  },
+  ledger: {
+    title: 'Accuracy Ledger & Source Conflicts',
+    html: `
+      <p>Every element in this exhibit follows a three-tier historical transparency standard. Primary photographs and the 1984 National Register nomination supersede secondary summaries.</p>
+      <div class="conflict-box">
+        <strong>Documented Source Conflicts</strong><br>
+        &bull; <strong>1866 vs. 1869 Construction Date:</strong> The NRHP nomination (#84002429) and Provo Landmark records date A. J. Stewart's adobe-and-wood core to <em>c. 1866</em> (purchased by the Relief Society on March 24, 1869). Some derivative summaries state Stewart built it in 1869. This exhibit follows the NRHP c. 1866 core / 1869 purchase chronology.<br>
+        &bull; <strong>Current Tenant &amp; Street Number (466 vs. 450 W. Center):</strong> Utah Appliance Company occupied the building by 1984. Recent directories and guides variously reference <em>Foxglove Flowers &amp; Gifts</em> (466 W. Center) and <em>Pioneer Book</em> (adjacent at 450 W. Center, occasionally conflated because early records cite 450/466 W. Center).<br>
+        &bull; <strong>Women's Names &amp; Co-op Scrip:</strong> While March 24, 1869 Provo Relief Society involvement and shareholder dividends from the $254.15 profit are documented, individual store clerks' names and Provo West Co-op–specific scrip denominations are not listed in the NRHP nomination; no names are invented.
+      </div>
+
+      <h3><span class="tier tier-doc">Documented</span> Primary Record</h3>
+      <div class="ledger-row">
+        <div class="ledger-head"><strong>Core Structure &amp; Address</strong><span class="tier tier-doc">Documented</span></div>
+        <div class="ledger-note">466 West Center Street (north side, east of Pioneer Park). Two-story, flat-roofed building, three bays wide, one bay deep, with a c. 1866 sun-dried adobe-and-wood core.</div>
+      </div>
+      <div class="ledger-row">
+        <div class="ledger-head"><strong>c. 1890 Brick Facade Details</strong><span class="tier tier-doc">Documented</span></div>
+        <div class="ledger-note">Early Commercial / Victorian Eclectic brick wrapping over the adobe core: round Tuscan columns on pedestals framing the entry, double-hung second-story sash windows, and symmetrical dentils and consoles on the cornice.</div>
+      </div>
+      <div class="ledger-row">
+        <div class="ledger-head"><strong>Key Dates, Names &amp; Finances</strong><span class="tier tier-doc">Documented</span></div>
+        <div class="ledger-note">Stewart's home store (1853); Provo co-op organized late 1868 by S. S. Jones, David John &amp; A. O. Smoot; Relief Society meeting March 24, 1869 ("Female Store" / "Women's Co-op" / "West Co-op"); $254.15 initial profit; incorporated Jan 1871; NRHP July 13, 1984; Provo Landmark 1996.</div>
+      </div>
+      <div class="ledger-row">
+        <div class="ledger-head"><strong>Center Street &amp; Geography</strong><span class="tier tier-doc">Documented</span></div>
+        <div class="ledger-note">132-foot-wide (8-rod) Plat of Zion street right-of-way; Pioneer Park and Utah Lake to the west; Wasatch Range rising immediately east.</div>
+      </div>
+
+      <h3><span class="tier tier-typ">Period-Typical</span> 1869–1930 Contextual</h3>
+      <div class="ledger-row">
+        <div class="ledger-head"><strong>1869 General Store Stock &amp; Fixtures</strong><span class="tier tier-typ">Period-Typical</span></div>
+        <div class="ledger-note">Calico &amp; wool cloth bolts, leather boots, flour/cracker barrels, cast-iron hardware, brass balance scales, bound ledger, potbelly stove, and hanging kerosene lamps typical of Utah Territory co-ops.</div>
+      </div>
+      <div class="ledger-row">
+        <div class="ledger-head"><strong>Street Life, Dress &amp; Vehicles</strong><span class="tier tier-typ">Period-Typical</span></div>
+        <div class="ledger-note">Dirt Center Street, wooden boardwalk, hitching rail, wooden supply wagon, dignified 1869 Relief Society dress silhouettes, 1930 automobiles, and early electric lamps.</div>
+      </div>
+      <div class="ledger-row">
+        <div class="ledger-head"><strong>Neighboring Pioneer Lots</strong><span class="tier tier-typ">Period-Typical</span></div>
+        <div class="ledger-note">Adjacent adobe/frame structures, rear vegetable gardens, fruit orchards, and wooden fences representing early west-end Provo.</div>
+      </div>
+
+      <h3><span class="tier tier-inf">Inferred</span> Architectural &amp; Interior Recreation</h3>
+      <div class="ledger-row">
+        <div class="ledger-head"><strong>Exact Interior Floor Plan &amp; Upstairs Use</strong><span class="tier tier-inf">Inferred</span></div>
+        <div class="ledger-note">Dual-counter ground-floor aisle, northwest rear staircase, and upstairs split between a Relief Society meeting room and north storage loft are recreated from period commercial precedent.</div>
+      </div>
+      <div class="ledger-row">
+        <div class="ledger-head"><strong>Paint Colors, Dimensions &amp; Hand-Lettered Signs</strong><span class="tier tier-inf">Inferred</span></div>
+        <div class="ledger-note">Footprint (~28 &times; 46 ft, ~28 ft roof height), 1869 hand-painted fascia board, interior whitewashed adobe finish, and contemporary muted painted-brick tone are recreated where records specify material ("painted brick") but not exact pigment.</div>
+      </div>
+    `,
+  },
+  photos: {
+    title: 'Historic Photographs & Plates',
+    html: `
+      <p style="font-style:italic;color:var(--ink-soft);">Archival sepia plate frames prepared for verified public-domain and institutional photographs (Muse embeds archive scans directly into these slots).</p>
+      <div class="photo-plate">
+        <div class="sepia-frame">
+          <div class="plate-num">Archive Plate I · c. 1890–1900</div>
+          <div class="plate-motif">Provo West Co-op After Brick Remodeling</div>
+          <div class="plate-placeholder-tag">Sepia Placeholder · Embed BYU Digital Collections Scan</div>
+        </div>
+        <div class="photo-caption">Three-bay brick Early Commercial facade shortly after wrapping Andrew J. Stewart's c. 1866 adobe core. Note the Tuscan entryway columns, upper double-hung sash windows, and dentil-and-console cornice.</div>
+        <div class="photo-credit">Source: BYU Digital Collections (contentdm.lib.byu.edu · "West Co-op Provo")</div>
+      </div>
+      <div class="photo-plate">
+        <div class="sepia-frame">
+          <div class="plate-num">Archive Plate II · Late 19th Century</div>
+          <div class="plate-motif">West Center Street Toward Pioneer Park</div>
+          <div class="plate-placeholder-tag">Sepia Placeholder · Embed Utah State Historical Society Scan</div>
+        </div>
+        <div class="photo-caption">Wide 132-foot Center Street roadway with unpaved earth surface, boardwalks, and horse-drawn wagons near 400–500 West.</div>
+        <div class="photo-credit">Source: Utah State Historical Society (collections.lib.utah.edu)</div>
+      </div>
+      <div class="photo-plate">
+        <div class="sepia-frame">
+          <div class="plate-num">Archive Plate III · April 1984</div>
+          <div class="plate-motif">NRHP Nomination View — Utah Appliance Co.</div>
+          <div class="plate-placeholder-tag">Sepia Placeholder · Embed NPS NRHP #84002429 Photo</div>
+        </div>
+        <div class="photo-caption">Photograph accompanying Jill Thorley-Warnick's 1984 National Register nomination, documenting the survival of the two-story flat-roofed structure during its Utah Appliance Company years.</div>
+        <div class="photo-credit">Source: National Park Service, NRHP #84002429</div>
+      </div>
+      <div class="photo-plate">
+        <div class="sepia-frame">
+          <div class="plate-num">Archive Plate IV · 1888 vs. 1890</div>
+          <div class="plate-motif">Sanborn Fire Insurance Map Comparison</div>
+          <div class="plate-placeholder-tag">Sepia Placeholder · Embed Library of Congress Sanborn Detail</div>
+        </div>
+        <div class="photo-caption">Sanborn sheets trace the critical transition from pioneer wood/adobe storefront construction to the c. 1890 brick commercial veneer.</div>
+        <div class="photo-credit">Source: Library of Congress, Sanborn Maps of Provo, Utah</div>
+      </div>
+    `,
+  },
+};
+
+// ============================================================================
+// STATE
+// ============================================================================
+const state = {
+  era: '1869',          // '1869' | '1890' | '1930' | 'today'
+  cutaway: 'none',      // 'none' | 'peel' | 'xray' | 'interior'
+  peelAmount: 0.72,     // 0..1 when in peel mode
+  mode: 'orbit',        // 'orbit' | 'walk'
+  showHotspots: true,
+  showPeople: true,
+  timeOfDay: 10.2,      // hours (6.5 .. 21.5)
+  isDusk: false,
+  activeCardId: null,
+  activeDrawer: null,
+  cameraAnim: null,
+  clock: 0,
+};
+
+// ============================================================================
+// PROCEDURAL CANVAS TEXTURES (NO EXTERNAL IMAGE DEPENDENCIES)
+// ============================================================================
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+
+function seededRand(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function makeTex(canvas, repX = 1, repY = 1, srgb = true) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repX, repY);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// 1. Sun-dried Adobe Brick & Mud Plaster Texture (c. 1866 Core)
+function createAdobeTextures() {
+  const w = 512, h = 512;
+  const col = makeCanvas(w, h), ctx = col.getContext('2d');
+  const bmp = makeCanvas(w, h), bctx = bmp.getContext('2d');
+  const rand = seededRand(18660324);
+
+  // Warm sun-baked clay mortar
+  ctx.fillStyle = '#9a7e5c';
+  ctx.fillRect(0, 0, w, h);
+  bctx.fillStyle = '#484848';
+  bctx.fillRect(0, 0, w, h);
+
+  // Large pioneer adobe blocks (roughly 12" x 6")
+  const rows = 10, cols = 5;
+  const bw = w / cols, bh = h / rows;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (bw * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const x = c * bw + off, y = r * bh;
+      const hue = 30 + (rand() - 0.5) * 7;
+      const sat = 28 + (rand() - 0.5) * 10;
+      const lit = 58 + (rand() - 0.5) * 9;
+      ctx.fillStyle = `hsl(${hue}, ${sat}%, ${lit}%)`;
+      ctx.fillRect(x + 3, y + 3, bw - 6, bh - 6);
+      const bVal = 150 + Math.floor(rand() * 55);
+      bctx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+      bctx.fillRect(x + 3, y + 3, bw - 6, bh - 6);
+    }
+  }
+  // Chopped straw flecks & weathered lime-wash patches
+  for (let i = 0; i < 600; i++) {
+    const sx = rand() * w, sy = rand() * h;
+    ctx.strokeStyle = rand() > 0.4 ? 'rgba(218, 198, 152, 0.55)' : 'rgba(92, 68, 42, 0.35)';
+    ctx.lineWidth = 1.1;
+    const ang = rand() * Math.PI;
+    const len = 4 + rand() * 8;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+  // Subtle lime plaster patches
+  for (let i = 0; i < 14; i++) {
+    const px = rand() * w, py = rand() * h, pr = 25 + rand() * 55;
+    const g = ctx.createRadialGradient(px, py, 4, px, py, pr);
+    g.addColorStop(0, 'rgba(226, 214, 190, 0.32)');
+    g.addColorStop(1, 'rgba(226, 214, 190, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+  }
+  return {
+    map: makeTex(col, 3, 2, true),
+    bump: makeTex(bmp, 3, 2, false),
+  };
+}
+
+// 2. c. 1890 Red Brick Texture (and Painted Brick Variant for Today)
+function createBrickTextures(painted = false) {
+  const w = 512, h = 512;
+  const col = makeCanvas(w, h), ctx = col.getContext('2d');
+  const bmp = makeCanvas(w, h), bctx = bmp.getContext('2d');
+  const rand = seededRand(painted ? 19960466 : 18900466);
+
+  ctx.fillStyle = painted ? '#bfb8a6' : '#c4b8a6';
+  ctx.fillRect(0, 0, w, h);
+  bctx.fillStyle = '#383838';
+  bctx.fillRect(0, 0, w, h);
+
+  const rows = 16, cols = 8;
+  const bw = w / cols, bh = h / rows;
+  const mortar = 3.0;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (bw * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const x = c * bw + off, y = r * bh;
+      if (painted) {
+        // Contemporary warm historic cream-stone painted brick
+        const hue = 42 + (rand() - 0.5) * 6;
+        const sat = 18 + (rand() - 0.5) * 5;
+        const lit = 76 + (rand() - 0.5) * 5;
+        ctx.fillStyle = `hsl(${hue}, ${sat}%, ${lit}%)`;
+      } else {
+        // Low-fired 1890 Provo terracotta-red brick
+        const hue = 11 + (rand() - 0.5) * 9;
+        const sat = 46 + (rand() - 0.5) * 14;
+        const lit = 40 + (rand() - 0.5) * 11;
+        ctx.fillStyle = `hsl(${hue}, ${sat}%, ${lit}%)`;
+      }
+      ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, bw - mortar, bh - mortar);
+      const bVal = 175 + Math.floor((rand() - 0.5) * 40);
+      bctx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+      bctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, bw - mortar, bh - mortar);
+    }
+  }
+  // Fine surface grain
+  for (let i = 0; i < 1400; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(20,12,8,0.06)';
+    ctx.fillRect(rand() * w, rand() * h, 2, 2);
+  }
+  return {
+    map: makeTex(col, 3, 2.5, true),
+    bump: makeTex(bmp, 3, 2.5, false),
+  };
+}
+
+// 3. Wood Planks / Clapboard / Floorboards
+function createWoodTexture(baseHue, baseSat, baseLit, planks = 12, horizontal = true, seed = 101) {
+  const w = 512, h = 512;
+  const c = makeCanvas(w, h), ctx = c.getContext('2d');
+  const rand = seededRand(seed);
+  const step = (horizontal ? h : w) / planks;
+
+  for (let i = 0; i < planks; i++) {
+    const lit = baseLit + (rand() - 0.5) * 9;
+    const sat = baseSat + (rand() - 0.5) * 8;
+    ctx.fillStyle = `hsl(${baseHue}, ${sat}%, ${lit}%)`;
+    if (horizontal) ctx.fillRect(0, i * step, w, step);
+    else ctx.fillRect(i * step, 0, step, h);
+
+    // Grain streaks
+    for (let g = 0; g < 18; g++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(40,24,12,0.09)' : 'rgba(255,235,205,0.06)';
+      if (horizontal) ctx.fillRect(0, i * step + rand() * step, w, 1.5);
+      else ctx.fillRect(i * step + rand() * step, 0, 1.5, h);
+    }
+    // Seam shadow
+    ctx.fillStyle = 'rgba(22, 14, 8, 0.42)';
+    if (horizontal) ctx.fillRect(0, (i + 1) * step - 2, w, 2);
+    else ctx.fillRect((i + 1) * step - 2, 0, 2, h);
+  }
+  return makeTex(c, 2, 2, true);
+}
+
+// 4. Cloth Bolt Procedural Patterns (Calico, Gingham, Striped Wool, Homespun)
+function createClothTextures() {
+  const styles = [
+    { bg: '#8a322d', fg: '#f0dfbe', type: 'floral' },
+    { bg: '#2f4b6e', fg: '#e8e4d8', type: 'gingham' },
+    { bg: '#4e6340', fg: '#d9cfa8', type: 'stripe' },
+    { bg: '#b88b4a', fg: '#4c321c', type: 'plaid' },
+    { bg: '#734a5d', fg: '#f2e8dc', type: 'dot' },
+    { bg: '#d4c8ae', fg: '#786852', type: 'weave' },
+  ];
+  return styles.map((st, idx) => {
+    const c = makeCanvas(128, 128), ctx = c.getContext('2d');
+    ctx.fillStyle = st.bg; ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = st.fg;
+    if (st.type === 'stripe') {
+      for (let x = 0; x < 128; x += 14) ctx.fillRect(x, 0, 4, 128);
+    } else if (st.type === 'gingham') {
+      ctx.globalAlpha = 0.42;
+      for (let i = 0; i < 128; i += 16) {
+        ctx.fillRect(i, 0, 8, 128);
+        ctx.fillRect(0, i, 128, 8);
+      }
+      ctx.globalAlpha = 1;
+    } else if (st.type === 'plaid') {
+      ctx.globalAlpha = 0.45;
+      for (let i = 0; i < 128; i += 24) {
+        ctx.fillRect(i, 0, 5, 128);
+        ctx.fillRect(0, i, 128, 5);
+        ctx.fillRect(i + 8, 0, 2, 128);
+        ctx.fillRect(0, i + 8, 128, 2);
+      }
+      ctx.globalAlpha = 1;
+    } else if (st.type === 'dot' || st.type === 'floral') {
+      for (let y = 8; y < 128; y += 16) {
+        for (let x = 8; x < 128; x += 16) {
+          ctx.beginPath();
+          ctx.arc(x + ((y / 16) % 2) * 8, y, st.type === 'floral' ? 3.2 : 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      ctx.globalAlpha = 0.25;
+      for (let i = 0; i < 128; i += 4) {
+        ctx.fillRect(i, 0, 1, 128);
+        ctx.fillRect(0, i, 128, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+    return makeTex(c, 2, 2, true);
+  });
+}
+
+// 5. Hand-Lettered Signs & Bronze Landmark Plaque
+function createSignTexture(title, subtitle, bg, fg, borderCol, w = 768, h = 192) {
+  const c = makeCanvas(w, h), ctx = c.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+  // Subtle wood/weather texture
+  const rand = seededRand(title.length * 997);
+  for (let i = 0; i < 220; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)';
+    ctx.fillRect(0, rand() * h, w, 2);
+  }
+
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(18, 18, w - 36, h - 36);
+
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(h * 0.28)}px Georgia, serif`;
+  ctx.fillText(title, w / 2, subtitle ? h * 0.40 : h * 0.52, w - 64);
+
+  if (subtitle) {
+    ctx.font = `italic ${Math.round(h * 0.145)}px Georgia, serif`;
+    ctx.globalAlpha = 0.92;
+    ctx.fillText(subtitle, w / 2, h * 0.74, w - 68);
+    ctx.globalAlpha = 1;
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 6. Dirt Street & Asphalt Textures
+function createGroundTexture(mode) {
+  const w = 512, h = 512;
+  const c = makeCanvas(w, h), ctx = c.getContext('2d');
+  const rand = seededRand(mode === 'dirt' ? 1869 : mode === 'asphalt' ? 1930 : 2026);
+  if (mode === 'dirt') {
+    ctx.fillStyle = '#a89070';
+    ctx.fillRect(0, 0, w, h);
+    // Wagon wheel ruts running East-West (horizontal in UV)
+    for (let i = 0; i < 26; i++) {
+      const y = 40 + rand() * (h - 80);
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(92, 72, 48, 0.16)' : 'rgba(204, 184, 150, 0.14)';
+      ctx.fillRect(0, y, w, 4 + rand() * 8);
+    }
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(72,54,36,0.18)' : 'rgba(225,208,180,0.16)';
+      ctx.fillRect(rand() * w, rand() * h, 2 + rand() * 3, 2 + rand() * 3);
+    }
+  } else if (mode === 'asphalt') {
+    ctx.fillStyle = '#4e5054';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3200; i++) {
+      const v = 58 + Math.floor(rand() * 44);
+      ctx.fillStyle = `rgb(${v},${v},${v + 2})`;
+      ctx.fillRect(rand() * w, rand() * h, 2, 2);
+    }
+  } else {
+    // Grass / pioneer lot earth
+    ctx.fillStyle = '#6f824c';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2400; i++) {
+      ctx.fillStyle = rand() > 0.45 ? 'rgba(132, 148, 86, 0.25)' : 'rgba(78, 92, 48, 0.28)';
+      ctx.fillRect(rand() * w, rand() * h, 3 + rand() * 5, 3 + rand() * 5);
+    }
+  }
+  return makeTex(c, 8, 4, true);
+}
+
+// 7. Open Store Ledger Texture ($254.15)
+function createLedgerTexture() {
+  const c = makeCanvas(512, 320), ctx = c.getContext('2d');
+  ctx.fillStyle = '#efe5cf'; ctx.fillRect(0, 0, 512, 320);
+  // Center spine shadow
+  const g = ctx.createLinearGradient(236, 0, 276, 0);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(0.5, 'rgba(40,28,16,0.34)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(236, 0, 40, 320);
+  // Ruled lines
+  ctx.strokeStyle = 'rgba(110, 130, 155, 0.35)';
+  ctx.lineWidth = 1;
+  for (let y = 52; y < 300; y += 22) {
+    ctx.beginPath(); ctx.moveTo(22, y); ctx.lineTo(240, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(272, y); ctx.lineTo(490, y); ctx.stroke();
+  }
+  ctx.fillStyle = '#2d2116';
+  ctx.font = 'bold 17px Georgia, serif';
+  ctx.fillText("WOMEN'S CO-OP LEDGER", 28, 36);
+  ctx.fillText('MARCH 24, 1869', 290, 36);
+  ctx.font = 'italic 14px Georgia, serif';
+  const rowsL = ['Calico & Muslin ... 18.40', 'Utah Flour (8 sk) .. 24.00', 'Boots & Shoes ..... 31.50', 'Sugar & Tea ....... 16.25', 'Hardware & Nails .. 14.80'];
+  rowsL.forEach((t, i) => ctx.fillText(t, 28, 70 + i * 24));
+  ctx.fillStyle = '#7e2a1e';
+  ctx.font = 'bold 18px Georgia, serif';
+  ctx.fillText('NET PROFIT:', 286, 122);
+  ctx.fillText('$254.15', 310, 154);
+  ctx.fillStyle = '#2d2116';
+  ctx.font = 'italic 13px Georgia, serif';
+  ctx.fillText('S. S. Jones, Manager', 286, 210);
+  ctx.fillText('Provo Relief Society', 286, 234);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const TEX = {
+  adobe: createAdobeTextures(),
+  brickRed: createBrickTextures(false),
+  brickPainted: createBrickTextures(true),
+  woodClapboard: createWoodTexture(32, 28, 52, 16, true, 1866),
+  woodTimber: createWoodTexture(28, 34, 28, 6, false, 1867),
+  woodFloor: createWoodTexture(30, 36, 42, 14, false, 1869),
+  woodCounter: createWoodTexture(24, 42, 32, 8, true, 1871),
+  cloths: createClothTextures(),
+  dirt: createGroundTexture('dirt'),
+  asphalt: createGroundTexture('asphalt'),
+  grass: createGroundTexture('grass'),
+  ledger: createLedgerTexture(),
+  sign1869: createSignTexture("THE WOMEN'S CO-OP", "Provo West Co-op · Relief Society Store · Est. March 24, 1869", '#352619', '#f2e6cb', '#c29b58'),
+  sign1890: createSignTexture("PROVO WEST CO-OP", "Cooperative Mercantile Institution · Est. 1869", '#3d241b', '#f4e8cd', '#d4ae66'),
+  sign1930: createSignTexture("CENTER ST. APPLIANCE & GOODS", "466 West Center · Provo, Utah", '#24343c', '#efe7d2', '#b9995a'),
+  signToday: createSignTexture("466 WEST CENTER · WEST CO-OP", "Historic Landmark · Est. 1869", '#2c382f', '#f4efe2', '#b99a5e'),
+  signInterior: createSignTexture("WOMEN'S CO-OP — PROVO WEST", "Fair Weight · Home Trade · Organized March 24, 1869", '#e8dcbf', '#2b1e14', '#8c3b2b'),
+  plaque: createSignTexture("PROVO WEST CO-OP", "NRHP 1984 · Provo Historic Landmark 1996", '#3a2d1b', '#e6c87d', '#c5a052', 512, 256),
+};
+
+// Shared Materials
+const MAT = {
+  adobeWall: new THREE.MeshStandardMaterial({ map: TEX.adobe.map, bumpMap: TEX.adobe.bump, bumpScale: 0.22, roughness: 0.92, metalness: 0.02 }),
+  adobePlasterInt: new THREE.MeshStandardMaterial({ color: 0xe6dcc7, bumpMap: TEX.adobe.bump, bumpScale: 0.08, roughness: 0.9, side: THREE.DoubleSide }),
+  brick1890: new THREE.MeshStandardMaterial({ map: TEX.brickRed.map, bumpMap: TEX.brickRed.bump, bumpScale: 0.16, roughness: 0.85, metalness: 0.04 }),
+  brickPainted: new THREE.MeshStandardMaterial({ map: TEX.brickPainted.map, bumpMap: TEX.brickPainted.bump, bumpScale: 0.12, roughness: 0.78, metalness: 0.03 }),
+  brickXray: new THREE.MeshStandardMaterial({ color: 0xc95b45, transparent: true, opacity: 0.22, roughness: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+  woodClap: new THREE.MeshStandardMaterial({ map: TEX.woodClapboard, roughness: 0.86 }),
+  timber: new THREE.MeshStandardMaterial({ map: TEX.woodTimber, roughness: 0.82 }),
+  floorPine: new THREE.MeshStandardMaterial({ map: TEX.woodFloor, roughness: 0.76 }),
+  counterWood: new THREE.MeshStandardMaterial({ map: TEX.woodCounter, roughness: 0.62 }),
+  creamTrim: new THREE.MeshStandardMaterial({ color: 0xeae1cc, roughness: 0.72 }),
+  darkTrim: new THREE.MeshStandardMaterial({ color: 0x352b24, roughness: 0.72 }),
+  cornice1890: new THREE.MeshStandardMaterial({ color: 0x5c362a, roughness: 0.7 }),
+  corniceToday: new THREE.MeshStandardMaterial({ color: 0x3e4740, roughness: 0.7 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0xc2b8a4, roughness: 0.88 }),
+  iron: new THREE.MeshStandardMaterial({ color: 0x242322, roughness: 0.55, metalness: 0.68 }),
+  brass: new THREE.MeshStandardMaterial({ color: 0xc89d4c, roughness: 0.32, metalness: 0.78 }),
+  glassDay: new THREE.MeshPhysicalMaterial({ color: 0x9ab4c2, transparent: true, opacity: 0.34, roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide }),
+  awning1890: new THREE.MeshStandardMaterial({ color: 0x8b3a2e, roughness: 0.9, side: THREE.DoubleSide }),
+  awningToday: new THREE.MeshStandardMaterial({ color: 0x2f4d3d, roughness: 0.88, side: THREE.DoubleSide }),
+  roofTar: new THREE.MeshStandardMaterial({ color: 0x45413c, roughness: 0.95 }),
+  boardwalk: new THREE.MeshStandardMaterial({ map: createWoodTexture(34, 22, 48, 12, false, 777), roughness: 0.9 }),
+  concrete: new THREE.MeshStandardMaterial({ color: 0xbcb8ae, roughness: 0.92 }),
+};
+
+// ============================================================================
+// SKY DOME & LIGHTING RIG (DAY / DUSK WITH KEROSENE & ELECTRIC LAMPS)
+// ============================================================================
+const skyUniforms = {
+  topColor: { value: new THREE.Color(0x4b7bb5) },
+  horizonColor: { value: new THREE.Color(0xdbe6f2) },
+  bottomColor: { value: new THREE.Color(0xb8b2a6) },
+};
+const skyGeo = new THREE.SphereGeometry(2600, 32, 18);
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: skyUniforms,
+  side: THREE.BackSide,
+  depthWrite: false,
+  vertexShader: `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 topColor;
+    uniform vec3 horizonColor;
+    uniform vec3 bottomColor;
+    varying vec3 vWorldPos;
+    void main() {
+      float h = normalize(vWorldPos).y;
+      vec3 col = h >= 0.0
+        ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
+        : mix(horizonColor, bottomColor, clamp(-h * 4.0, 0.0, 1.0));
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+const hemiLight = new THREE.HemisphereLight(0xcfe0f5, 0x7c6a54, 0.72);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff4de, 1.65);
+sunLight.position.set(110, 140, 105);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 420;
+sunLight.shadow.camera.left = -120;
+sunLight.shadow.camera.right = 120;
+sunLight.shadow.camera.top = 120;
+sunLight.shadow.camera.bottom = -120;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+// Soft interior bounce fill so interior stays readable during daytime too
+const interiorAmbient = new THREE.PointLight(0xffe6bf, 16, 48, 1.6);
+interiorAmbient.position.set(0, 10.5, 2);
+scene.add(interiorAmbient);
+
+// Dynamic lamp lists (populated when building lamps & streetlamps)
+const keroseneLampLights = [];
+const lampGlobeMats = [];
+const streetLampLights = [];
+const stoveEmberLight = new THREE.PointLight(0xff5b18, 0, 22, 1.8);
+stoveEmberLight.position.set(0, 3.2, -13.5);
+scene.add(stoveEmberLight);
+
+// ============================================================================
+// HELPER BUILDERS
+// ============================================================================
+function box(w, h, d, mat, x = 0, y = 0, z = 0, cast = true, recv = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = cast;
+  m.receiveShadow = recv;
+  return m;
+}
+
+function makeSashWindow(w, h, frameMat, glassMat, panes = 6) {
+  const g = new THREE.Group();
+  const t = 0.24;
+  // Outer frame
+  g.add(box(w, t, 0.35, frameMat, 0, h / 2 - t / 2, 0));
+  g.add(box(w, t, 0.35, frameMat, 0, -h / 2 + t / 2, 0));
+  g.add(box(t, h, 0.35, frameMat, -w / 2 + t / 2, 0, 0));
+  g.add(box(t, h, 0.35, frameMat, w / 2 - t / 2, 0, 0));
+  // Meeting rail
+  g.add(box(w - t, 0.16, 0.22, frameMat, 0, 0, 0));
+  // Muntins
+  if (panes >= 6) {
+    g.add(box(0.08, h - t, 0.14, frameMat, -w * 0.17, 0, 0));
+    g.add(box(0.08, h - t, 0.14, frameMat, w * 0.17, 0, 0));
+    g.add(box(w - t, 0.08, 0.14, frameMat, 0, h * 0.25, 0));
+    g.add(box(w - t, 0.08, 0.14, frameMat, 0, -h * 0.25, 0));
+  } else if (panes === 2) {
+    g.add(box(0.09, h - t, 0.14, frameMat, 0, 0, 0));
+  }
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(w - t * 1.6, h - t * 1.6), glassMat);
+  pane.position.z = -0.02;
+  g.add(pane);
+  return g;
+}
+
+// ============================================================================
+// BUILDING ROOT: PROVO WEST CO-OP (466 WEST CENTER STREET)
+// Dimensions: 28 ft wide (X: -14..+14) x 46 ft deep (Z: -23..+23), 2 stories
+// ============================================================================
+const buildingRoot = new THREE.Group();
+scene.add(buildingRoot);
+
+// Stone rubble foundation plinth
+buildingRoot.add(box(28.6, 0.8, 46.8, MAT.stone, 0, 0.2, 0, false, true));
+
+// ----------------------------------------------------------------------------
+// LAYER A: c. 1866 ADOBE & WOOD CORE (Andrew J. Stewart's Original Store)
+// Nested inside the c. 1890 brick shell (X: -13.1..+13.1, Z: -22.2..+22.0)
+// ----------------------------------------------------------------------------
+const coreGroup = new THREE.Group();
+buildingRoot.add(coreGroup);
+
+const coreEastCutGroup = new THREE.Group(); // Hidden in 'interior' cutaway
+coreGroup.add(coreEastCutGroup);
+
+const coreRoofGroup = new THREE.Group();    // Hidden in 'interior' cutaway
+coreGroup.add(coreRoofGroup);
+
+const coreFront1869Only = new THREE.Group(); // 1869 clapboard trim, wood porch, signboard
+coreGroup.add(coreFront1869Only);
+
+const CORE_W = 26.2; // -13.1 .. +13.1
+const CORE_D = 44.2; // -22.2 .. +22.0
+const CORE_H = 26.2;
+const WALL_T = 1.4;  // Thick 17-inch sun-dried pioneer adobe walls!
+
+// West adobe wall (solid exterior + whitewashed interior plaster)
+coreGroup.add(box(WALL_T, CORE_H, CORE_D, MAT.adobeWall, -CORE_W / 2 + WALL_T / 2, CORE_H / 2 + 0.4, -0.1));
+coreGroup.add(box(0.08, CORE_H - 0.8, CORE_D - 2.6, MAT.adobePlasterInt, -CORE_W / 2 + WALL_T + 0.05, CORE_H / 2 + 0.4, -0.1, false, true));
+
+// North rear adobe wall with 2 rear windows (ground & upstairs)
+coreGroup.add(box(CORE_W, 13.5, WALL_T, MAT.adobeWall, 0, 7.15, -CORE_D / 2 + WALL_T / 2 - 0.1));
+coreGroup.add(box(CORE_W, 12.7, WALL_T, MAT.adobeWall, 0, 20.25, -CORE_D / 2 + WALL_T / 2 - 0.1));
+coreGroup.add(box(CORE_W - 2.8, CORE_H - 0.8, 0.08, MAT.adobePlasterInt, 0, CORE_H / 2 + 0.4, -CORE_D / 2 + WALL_T - 0.04, false, true));
+// Rear timber lintel & shutters
+coreGroup.add(box(5.0, 0.65, 1.55, MAT.timber, 4.5, 22.8, -CORE_D / 2 + 0.6));
+const rearWinUp = makeSashWindow(4.0, 5.2, MAT.timber, MAT.glassDay, 6);
+rearWinUp.position.set(4.5, 19.8, -CORE_D / 2 + 0.3);
+coreGroup.add(rearWinUp);
+
+// East adobe wall (placed in coreEastCutGroup so 'Inside Store' peels it cleanly)
+coreEastCutGroup.add(box(WALL_T, CORE_H, CORE_D, MAT.adobeWall, CORE_W / 2 - WALL_T / 2, CORE_H / 2 + 0.4, -0.1));
+coreEastCutGroup.add(box(0.08, CORE_H - 0.8, CORE_D - 2.6, MAT.adobePlasterInt, CORE_W / 2 - WALL_T - 0.05, CORE_H / 2 + 0.4, -0.1, false, true));
+
+// South front adobe wall (c. 1866) with wide central doorway (X: -3.2..+3.2, Y: 0.5..9.5) and flanking store windows + 3 upper windows
+const frontZ = 21.3;
+// Ground floor piers (leaving doorway open for Walk Mode!)
+coreGroup.add(box(3.4, 13.5, WALL_T, MAT.adobeWall, -11.4, 7.15, frontZ));
+coreGroup.add(box(3.4, 13.5, WALL_T, MAT.adobeWall, 11.4, 7.15, frontZ));
+// Lower bulkheads under ground front windows
+coreGroup.add(box(6.6, 3.2, WALL_T, MAT.adobeWall, -6.5, 2.0, frontZ));
+coreGroup.add(box(6.6, 3.2, WALL_T, MAT.adobeWall, 6.5, 2.0, frontZ));
+// Header above doorway & ground windows
+coreGroup.add(box(CORE_W, 4.0, WALL_T, MAT.adobeWall, 0, 11.9, frontZ));
+// Heavy hand-hewn timber lintels embedded in the adobe (visible when brick is peeled!)
+coreGroup.add(box(7.8, 0.72, 1.65, MAT.timber, 0, 9.9, frontZ));
+coreGroup.add(box(6.8, 0.68, 1.65, MAT.timber, -6.5, 9.9, frontZ));
+coreGroup.add(box(6.8, 0.68, 1.65, MAT.timber, 6.5, 9.9, frontZ));
+
+// Second-floor south adobe wall with 3 symmetrical window openings (X = -8.2, 0, +8.2)
+coreGroup.add(box(CORE_W, 3.2, WALL_T, MAT.adobeWall, 0, 15.5, frontZ)); // spandrel sill band
+coreGroup.add(box(CORE_W, 3.8, WALL_T, MAT.adobeWall, 0, 24.7, frontZ)); // upper header band
+coreGroup.add(box(3.2, 6.4, WALL_T, MAT.adobeWall, -11.5, 20.1, frontZ));
+coreGroup.add(box(4.6, 6.4, WALL_T, MAT.adobeWall, -4.1, 20.1, frontZ));
+coreGroup.add(box(4.6, 6.4, WALL_T, MAT.adobeWall, 4.1, 20.1, frontZ));
+coreGroup.add(box(3.2, 6.4, WALL_T, MAT.adobeWall, 11.5, 20.1, frontZ));
+// Timber lintels over second-floor adobe openings
+[-8.2, 0, 8.2].forEach((wx) => {
+  coreGroup.add(box(4.6, 0.58, 1.62, MAT.timber, wx, 23.1, frontZ));
+  const w1866 = makeSashWindow(3.5, 5.6, MAT.timber, MAT.glassDay, 6);
+  w1866.position.set(wx, 20.0, frontZ + 0.25);
+  coreGroup.add(w1866);
+});
+// Ground floor pioneer store display windows (inside adobe core)
+[-6.5, 6.5].forEach((wx) => {
+  const gw = makeSashWindow(5.8, 6.1, MAT.timber, MAT.glassDay, 6);
+  gw.position.set(wx, 6.55, frontZ + 0.2);
+  coreGroup.add(gw);
+});
+
+// Exposed interior timber framing (posts, wall plates, ceiling joists — key to adobe-and-wood core!)
+for (let z = -19; z <= 19; z += 4.75) {
+  // Ground-floor heavy ceiling joists supporting 2nd floor
+  coreGroup.add(box(CORE_W - 2.2, 0.75, 0.55, MAT.timber, 0, 13.65, z, false, true));
+  // Roof joists
+  coreRoofGroup.add(box(CORE_W - 2.2, 0.65, 0.5, MAT.timber, 0, 25.8, z, false, true));
+}
+// Central longitudinal timber girders + square support posts inside store
+coreGroup.add(box(0.85, 0.9, CORE_D - 3, MAT.timber, -5.8, 13.0, -0.1));
+coreGroup.add(box(0.85, 0.9, CORE_D - 3, MAT.timber, 5.8, 13.0, -0.1));
+[-12, 0, 11].forEach((pz) => {
+  coreGroup.add(box(0.68, 12.6, 0.68, MAT.timber, -5.8, 6.8, pz));
+  coreGroup.add(box(0.68, 12.6, 0.68, MAT.timber, 5.8, 6.8, pz));
+});
+
+// Flat roof deck (c. 1866 core)
+coreRoofGroup.add(box(CORE_W + 0.4, 0.7, CORE_D + 0.4, MAT.roofTar, 0, 26.45, -0.1));
+// Low pioneer parapet walls along roof perimeter
+coreRoofGroup.add(box(CORE_W + 0.4, 1.3, 0.8, MAT.adobeWall, 0, 27.3, -CORE_D / 2 + 0.3));
+coreRoofGroup.add(box(0.8, 1.3, CORE_D, MAT.adobeWall, -CORE_W / 2 + 0.4, 27.3, -0.1));
+coreRoofGroup.add(box(0.8, 1.3, CORE_D, MAT.adobeWall, CORE_W / 2 - 0.4, 27.3, -0.1));
+
+// 1869 Vernacular Wood Front Facade Accents (Clapboard upper gable/false-front parapet, wooden awning & hand-lettered sign)
+coreFront1869Only.add(box(CORE_W + 0.2, 2.8, 0.55, MAT.woodClap, 0, 27.8, frontZ + 0.6));
+coreFront1869Only.add(box(CORE_W + 0.8, 0.55, 1.1, MAT.timber, 0, 29.3, frontZ + 0.7));
+// Hand-lettered 1869 wood sign board: "THE WOMEN'S CO-OP"
+const sign1869Mat = new THREE.MeshStandardMaterial({ map: TEX.sign1869, roughness: 0.75 });
+coreFront1869Only.add(box(20.5, 3.2, 0.28, sign1869Mat, 0, 14.3, frontZ + 0.92));
+// Simple pioneer timber boardwalk porch canopy
+const porchRoof = box(CORE_W + 0.4, 0.32, 6.8, MAT.woodClap, 0, 11.4, frontZ + 4.0);
+porchRoof.rotation.x = 0.14;
+coreFront1869Only.add(porchRoof);
+[-12.2, -4.4, 4.4, 12.2].forEach((px) => {
+  coreFront1869Only.add(box(0.48, 10.6, 0.48, MAT.timber, px, 5.7, frontZ + 6.9));
+});
+// Open 1869 batten store doors swung invitingly inward/outward
+const door1869L = box(2.8, 8.8, 0.22, MAT.timber, -3.0, 4.9, frontZ - 1.2);
+door1869L.rotation.y = Math.PI * 0.42;
+coreFront1869Only.add(door1869L);
+const door1869R = box(2.8, 8.8, 0.22, MAT.timber, 3.0, 4.9, frontZ - 1.2);
+door1869R.rotation.y = -Math.PI * 0.42;
+coreFront1869Only.add(door1869R);
+
+// ----------------------------------------------------------------------------
+// LAYER B: c. 1890 BRICK COMMERCIAL FACADE & SKIN (Early Commercial / Victorian)
+// Wraps outside the c. 1866 adobe core! Peelable & X-rayable!
+// ----------------------------------------------------------------------------
+const brickSkinGroup = new THREE.Group();
+buildingRoot.add(brickSkinGroup);
+
+const brickFrontPlate = new THREE.Group(); // Slides forward on peel!
+const brickWestVeneer = new THREE.Group(); // Slides west on peel!
+const brickEastVeneer = new THREE.Group(); // Slides east on peel!
+const brickNorthVeneer = new THREE.Group();
+brickSkinGroup.add(brickFrontPlate, brickWestVeneer, brickEastVeneer, brickNorthVeneer);
+
+const brickMeshes = []; // Track for material swapping (red brick vs painted brick vs x-ray)
+const corniceMeshes = [];
+const brickWireframes = [];
+
+function addBrickPart(parent, w, h, d, x, y, z, isCornice = false) {
+  const m = box(w, h, d, isCornice ? MAT.cornice1890 : MAT.brick1890, x, y, z);
+  parent.add(m);
+  if (isCornice) corniceMeshes.push(m);
+  else brickMeshes.push(m);
+
+  // Subtle architectural wireframe overlay shown only during X-Ray mode
+  const edges = new THREE.EdgesGeometry(m.geometry);
+  const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xf0cbb8, transparent: true, opacity: 0.45 }));
+  line.visible = false;
+  m.add(line);
+  brickWireframes.push(line);
+  return m;
+}
+
+const BRICK_W = 28.1; // Wraps outside 26.2 core
+const BRICK_Z = 23.2; // Wraps outside 21.3 core front
+
+// Outer Brick Veneer Side Wrappers (10-inch brick wythe wrapping the adobe)
+addBrickPart(brickWestVeneer, 0.85, 28.4, 46.2, -13.65, 14.6, 0.3);
+addBrickPart(brickEastVeneer, 0.85, 28.4, 46.2, 13.65, 14.6, 0.3);
+addBrickPart(brickNorthVeneer, 28.1, 28.0, 0.85, 0, 14.4, -22.7);
+
+// === SOUTH BRICK FRONT FACADE (c. 1890, 3 bays wide, documented details) ===
+// Ground-floor outer brick corner piers
+addBrickPart(brickFrontPlate, 2.5, 14.2, 1.35, -12.8, 7.5, BRICK_Z);
+addBrickPart(brickFrontPlate, 2.5, 14.2, 1.35, 12.8, 7.5, BRICK_Z);
+// Storefront paneled wooden bulkheads beneath the east & west display windows
+brickFrontPlate.add(box(7.2, 2.6, 0.8, MAT.darkTrim, -7.8, 1.7, BRICK_Z + 0.1));
+brickFrontPlate.add(box(7.2, 2.6, 0.8, MAT.darkTrim, 7.8, 1.7, BRICK_Z + 0.1));
+// Large 1890 plate-glass display windows (left & right bays)
+[-7.8, 7.8].forEach((wx) => {
+  const disp = makeSashWindow(7.0, 7.4, MAT.darkTrim, MAT.glassDay, 2);
+  disp.position.set(wx, 6.7, BRICK_Z + 0.25);
+  brickFrontPlate.add(disp);
+  // Transom glass strip above display windows
+  const tr = makeSashWindow(7.0, 1.9, MAT.darkTrim, MAT.glassDay, 6);
+  tr.position.set(wx, 11.4, BRICK_Z + 0.25);
+  brickFrontPlate.add(tr);
+});
+
+// DOCUMENTED: Tall round Tuscan columns on square pedestals flanking the recessed entryway!
+[-3.75, 3.75].forEach((cx) => {
+  // Square stone/wood pedestal
+  brickFrontPlate.add(box(1.35, 2.5, 1.35, MAT.stone, cx, 1.65, BRICK_Z + 0.35));
+  brickFrontPlate.add(box(1.5, 0.28, 1.5, MAT.stone, cx, 2.95, BRICK_Z + 0.35));
+  // Round Tuscan column shaft
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 8.4, 16), MAT.creamTrim);
+  shaft.position.set(cx, 7.25, BRICK_Z + 0.35);
+  shaft.castShadow = true; shaft.receiveShadow = true;
+  brickFrontPlate.add(shaft);
+  // Tuscan echinus & square abacus capital
+  const capNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.44, 0.45, 16), MAT.creamTrim);
+  capNeck.position.set(cx, 11.65, BRICK_Z + 0.35);
+  brickFrontPlate.add(capNeck);
+  brickFrontPlate.add(box(1.42, 0.34, 1.42, MAT.creamTrim, cx, 12.0, BRICK_Z + 0.35));
+});
+// Recessed entry transom above doorway
+const entryTransom = makeSashWindow(6.0, 2.1, MAT.darkTrim, MAT.glassDay, 6);
+entryTransom.position.set(0, 11.1, BRICK_Z - 0.55);
+brickFrontPlate.add(entryTransom);
+
+// Continuous intermediate storefront cornice / entablature separating 1st & 2nd stories
+addBrickPart(brickFrontPlate, BRICK_W + 0.5, 1.15, 1.85, 0, 13.35, BRICK_Z + 0.25, true);
+addBrickPart(brickFrontPlate, BRICK_W + 0.9, 0.42, 2.15, 0, 14.1, BRICK_Z + 0.4, true);
+
+// Second-floor brick wall (3 bays wide, with double-hung sash windows at X = -8.2, 0, +8.2)
+addBrickPart(brickFrontPlate, BRICK_W, 2.4, 1.25, 0, 15.5, BRICK_Z);  // sill spandrel
+addBrickPart(brickFrontPlate, BRICK_W, 3.6, 1.25, 0, 25.0, BRICK_Z);  // frieze wall
+addBrickPart(brickFrontPlate, 3.8, 6.8, 1.25, -12.15, 20.1, BRICK_Z);
+addBrickPart(brickFrontPlate, 4.4, 6.8, 1.25, -4.1, 20.1, BRICK_Z);
+addBrickPart(brickFrontPlate, 4.4, 6.8, 1.25, 4.1, 20.1, BRICK_Z);
+addBrickPart(brickFrontPlate, 3.8, 6.8, 1.25, 12.15, 20.1, BRICK_Z);
+
+// Vertical brick pilasters framing the 3 bays (Victorian Eclectic articulation)
+[-13.4, -4.1, 4.1, 13.4].forEach((px) => {
+  addBrickPart(brickFrontPlate, 1.25, 12.8, 0.45, px, 20.5, BRICK_Z + 0.72);
+});
+
+// DOCUMENTED: Three double-hung sash windows on the 2nd floor + stone sills & segmental brick hood molds
+[-8.2, 0, 8.2].forEach((wx) => {
+  const sw = makeSashWindow(3.8, 6.2, MAT.creamTrim, MAT.glassDay, 2);
+  sw.position.set(wx, 20.0, BRICK_Z + 0.22);
+  brickFrontPlate.add(sw);
+  // Projecting stone sill
+  brickFrontPlate.add(box(4.4, 0.42, 0.9, MAT.stone, wx, 16.72, BRICK_Z + 0.55));
+  // Segmental brick arch lintel hood
+  addBrickPart(brickFrontPlate, 4.5, 0.72, 0.65, wx, 23.45, BRICK_Z + 0.55);
+  brickFrontPlate.add(box(0.62, 0.9, 0.72, MAT.stone, wx, 23.52, BRICK_Z + 0.62)); // keystone
+});
+
+// DOCUMENTED: Symmetrically aligned dentils & decorative consoles (brackets) on the roofline cornice!
+addBrickPart(brickFrontPlate, BRICK_W + 0.6, 0.9, 1.7, 0, 27.2, BRICK_Z + 0.35, true);
+addBrickPart(brickFrontPlate, BRICK_W + 1.4, 0.85, 2.5, 0, 28.85, BRICK_Z + 0.85, true);
+// Raised brick parapet cap
+addBrickPart(brickFrontPlate, BRICK_W + 0.2, 1.4, 1.2, 0, 29.8, BRICK_Z + 0.05);
+addBrickPart(brickFrontPlate, 11.2, 1.1, 1.35, 0, 30.8, BRICK_Z + 0.08); // central pediment step
+
+// Symmetrical dentil blocks along the entire cornice
+for (let dx = -13.2; dx <= 13.2; dx += 1.1) {
+  addBrickPart(brickFrontPlate, 0.46, 0.52, 0.6, dx, 27.95, BRICK_Z + 1.12, true);
+}
+// Symmetrical decorative consoles (corbel brackets) at bay intervals
+[-13.4, -10.5, -4.1, -1.6, 1.6, 4.1, 10.5, 13.4].forEach((bx) => {
+  addBrickPart(brickFrontPlate, 0.65, 1.65, 1.15, bx, 27.65, BRICK_Z + 1.25, true);
+});
+
+// Era-swappable brick-facade signboard & storefront canvas awning
+const facadeSignMat = new THREE.MeshStandardMaterial({ map: TEX.sign1890, roughness: 0.72 });
+const facadeSignMesh = box(18.5, 2.35, 0.24, facadeSignMat, 0, 25.15, BRICK_Z + 0.75);
+brickFrontPlate.add(facadeSignMesh);
+
+const awningMesh = box(25.6, 0.24, 5.2, MAT.awning1890, 0, 12.15, BRICK_Z + 2.8);
+awningMesh.rotation.x = 0.26;
+brickFrontPlate.add(awningMesh);
+
+// Bronze National Register / Provo City Historic Landmark Plaque (shown in Today era)
+const plaqueMesh = box(2.1, 1.25, 0.14, new THREE.MeshStandardMaterial({ map: TEX.plaque, roughness: 0.35, metalness: 0.65 }), -12.2, 5.4, BRICK_Z + 0.72);
+brickFrontPlate.add(plaqueMesh);
+
+// ============================================================================
+// WALKABLE 1869 GENERAL STORE INTERIOR (GROUND FLOOR + UPSTAIRS)
+// ============================================================================
+const interiorGroup = new THREE.Group();
+buildingRoot.add(interiorGroup);
+
+// Ground Floor Deck (wide-plank pine, top at y = 0.68 cleanly above foundation plinth)
+interiorGroup.add(box(CORE_W - 2.4, 0.3, CORE_D - 2.4, MAT.floorPine, 0, 0.53, -0.1, false, true));
+
+// Second Floor Deck (y = 14.2), leaving a clean stairwell opening along the northwest wall (X: -12..-8, Z: -18..-5)
+// Main south/east portion of 2nd floor
+interiorGroup.add(box(CORE_W - 2.4, 0.4, 25.0, MAT.floorPine, 0, 14.1, 9.2, false, true)); // front south half
+interiorGroup.add(box(19.0, 0.4, 17.0, MAT.floorPine, 2.4, 14.1, -11.8, false, true)); // rear east/center
+interiorGroup.add(box(4.8, 0.4, 4.0, MAT.floorPine, -9.5, 14.1, -19.2, false, true));  // top stair landing
+// Stairwell safety balustrade on 2nd floor
+interiorGroup.add(box(0.24, 3.2, 13.6, MAT.timber, -7.2, 15.8, -10.2));
+interiorGroup.add(box(4.8, 0.28, 0.28, MAT.timber, -9.6, 17.2, -3.5));
+
+// Walkable Wooden Staircase (ascending from Z = -3.8, Y = 0.6 up to Z = -17.2, Y = 14.2)
+const stairSteps = 18;
+for (let i = 0; i < stairSteps; i++) {
+  const frac = (i + 0.5) / stairSteps;
+  const sy = 0.6 + frac * 13.5;
+  const sz = -3.8 - frac * 13.4;
+  interiorGroup.add(box(3.8, 0.35, 0.95, MAT.floorPine, -9.6, sy, sz));
+}
+// Stair stringer & handrail
+const rail = box(0.24, 0.28, 19.2, MAT.timber, -7.6, 9.8, -10.5);
+rail.rotation.x = Math.atan2(13.5, 13.4);
+interiorGroup.add(rail);
+
+// --- LONG MERCANTILE COUNTERS (West = Dry Goods & Cloth, East = Groceries & Hardware) ---
+// West counter (X = -7.6, Z = -2 to +14)
+interiorGroup.add(box(2.5, 3.2, 16.5, MAT.counterWood, -7.6, 2.15, 6.2));
+interiorGroup.add(box(2.85, 0.22, 16.9, MAT.floorPine, -7.6, 3.82, 6.2)); // polished counter top
+// East counter (X = +7.6, Z = -12 to +14)
+interiorGroup.add(box(2.5, 3.2, 26.0, MAT.counterWood, 7.6, 2.15, 1.2));
+interiorGroup.add(box(2.85, 0.22, 26.4, MAT.floorPine, 7.6, 3.82, 1.2));
+
+// --- FLOOR-TO-CEILING WOODEN SHELVING (West & East Walls) ---
+function buildShelvingUnit(sideX, zStart, zEnd, isDryGoods) {
+  const g = new THREE.Group();
+  const dir = sideX < 0 ? 1 : -1;
+  const len = zEnd - zStart;
+  const midZ = (zStart + zEnd) / 2;
+
+  // Backboard & vertical dividers
+  g.add(box(0.18, 11.8, len, MAT.timber, sideX - dir * 0.65, 6.5, midZ, false, true));
+  for (let z = zStart; z <= zEnd + 0.1; z += 4.2) {
+    g.add(box(1.4, 11.8, 0.18, MAT.timber, sideX, 6.5, z));
+  }
+  // 6 horizontal shelves up to ceiling
+  const shelfYs = [1.2, 3.0, 4.9, 6.8, 8.8, 10.8, 12.3];
+  shelfYs.forEach((sy) => {
+    g.add(box(1.45, 0.18, len, MAT.counterWood, sideX, sy, midZ));
+  });
+
+  const rand = seededRand(isDryGoods ? 18691 : 18692);
+
+  if (isDryGoods) {
+    // BOLTS OF CLOTH (rich procedural calico, gingham, wool, homespun patterns!)
+    const clothMats = TEX.cloths.map((t) => new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 }));
+    for (let s = 1; s <= 4; s++) {
+      const sy = shelfYs[s] + 0.12;
+      for (let z = zStart + 0.8; z < zEnd - 0.8; z += 1.35) {
+        const cm = clothMats[Math.floor(rand() * clothMats.length)];
+        const boltH = 0.42 + rand() * 0.14;
+        // Stack 2 or 3 folded cloth bolts per bay
+        for (let k = 0; k < 2 + Math.floor(rand() * 2); k++) {
+          const bolt = box(1.1, boltH, 1.05, cm, sideX + dir * 0.08, sy + boltH * (k + 0.5), z, false, true);
+          bolt.rotation.y = (rand() - 0.5) * 0.12;
+          g.add(bolt);
+        }
+      }
+    }
+    // BOOTS & SHOES on the lower shelf (s = 0)
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.65 });
+    const tanLeather = new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.68 });
+    for (let z = zStart + 1.0; z < zEnd - 1.0; z += 1.45) {
+      const lm = rand() > 0.4 ? leatherMat : tanLeather;
+      // Pair of pioneer boots
+      for (let p = -0.22; p <= 0.22; p += 0.44) {
+        g.add(box(0.85, 0.34, 0.32, lm, sideX + dir * 0.15, shelfYs[0] + 0.28, z + p, false, true)); // foot
+        g.add(box(0.38, 0.88, 0.30, lm, sideX - dir * 0.06, shelfYs[0] + 0.72, z + p, false, true)); // shaft
+      }
+    }
+    // Hat boxes & notion tins on top shelf
+    const boxCols = [0x9e543a, 0x455c47, 0xc7b187, 0x5d4c61];
+    for (let z = zStart + 1.2; z < zEnd - 1.2; z += 2.2) {
+      const hb = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.55, 0.85, 12),
+        new THREE.MeshStandardMaterial({ color: boxCols[Math.floor(rand() * boxCols.length)], roughness: 0.85 })
+      );
+      hb.position.set(sideX + dir * 0.05, shelfYs[5] + 0.52, z);
+      g.add(hb);
+    }
+  } else {
+    // GROCERIES, TINS, JARS & HARDWARE (East shelves)
+    const tinMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.38, metalness: 0.72 });
+    const jarMat = new THREE.MeshPhysicalMaterial({ color: 0xd9e8dc, transparent: true, opacity: 0.65, roughness: 0.12 });
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0xba9665, roughness: 0.88 });
+    const redTin = new THREE.MeshStandardMaterial({ color: 0x8e3326, roughness: 0.5, metalness: 0.35 });
+
+    for (let s = 1; s <= 5; s++) {
+      const sy = shelfYs[s] + 0.1;
+      for (let z = zStart + 0.8; z < zEnd - 0.8; z += 1.25) {
+        const pick = rand();
+        if (pick < 0.35) {
+          // Tea/spice canister
+          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.92, 10), rand() > 0.5 ? redTin : tinMat);
+          can.position.set(sideX + dir * 0.1, sy + 0.48, z);
+          g.add(can);
+        } else if (pick < 0.65) {
+          // Apothecary / candy jar
+          const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.86, 10), jarMat);
+          jar.position.set(sideX + dir * 0.12, sy + 0.45, z);
+          g.add(jar);
+        } else {
+          // Wooden dry-goods crate / soap box
+          g.add(box(0.95, 0.78, 0.95, boxMat, sideX + dir * 0.08, sy + 0.42, z, false, true));
+        }
+      }
+    }
+    // Lower shelf: Cast-iron skillets, buckets, hardware tools
+    for (let z = zStart + 1.5; z < zEnd - 1.5; z += 2.6) {
+      const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.38, 0.95, 12), tinMat);
+      bucket.position.set(sideX + dir * 0.12, shelfYs[0] + 0.55, z);
+      g.add(bucket);
+      // Cast-iron skillet leaning beside it
+      const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.14, 12), MAT.iron);
+      pan.rotation.z = Math.PI / 2;
+      pan.position.set(sideX + dir * 0.18, shelfYs[0] + 0.52, z + 1.0);
+      g.add(pan);
+    }
+  }
+  return g;
+}
+
+interiorGroup.add(buildShelvingUnit(-10.8, -1.5, 16.5, true));   // West dry goods wall
+interiorGroup.add(buildShelvingUnit(10.8, -15.5, 16.5, false)); // East grocery & hardware wall
+
+// --- BARRELS, FLOUR SACKS & BINS ALONG THE AISLE ---
+const barrelWoodMat = new THREE.MeshStandardMaterial({ map: TEX.woodCounter, roughness: 0.85 });
+const sackMat = new THREE.MeshStandardMaterial({ color: 0xd6c7a8, roughness: 0.95 });
+
+function makeBarrel(x, y, z, scale = 1.0, openTop = false) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.95 * scale, 0.88 * scale, 2.5 * scale, 14), barrelWoodMat);
+  body.position.y = 1.25 * scale;
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  // Iron hoops
+  [0.45, 1.25, 2.05].forEach((hy) => {
+    const hoop = new THREE.Mesh(new THREE.CylinderGeometry(0.96 * scale, 0.96 * scale, 0.12 * scale, 14, 1, true), MAT.iron);
+    hoop.position.y = hy * scale;
+    g.add(hoop);
+  });
+  if (openTop) {
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(0.84 * scale, 12), new THREE.MeshStandardMaterial({ color: 0xf1e8d2, roughness: 0.95 }));
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.y = 2.44 * scale;
+    g.add(fill);
+  }
+  g.position.set(x, y, z);
+  return g;
+}
+
+// Cracker barrel, flour barrel, sugar & salt pork barrels in front of east counter
+interiorGroup.add(makeBarrel(5.2, 0.6, 11.2, 1.05, true));
+interiorGroup.add(makeBarrel(5.3, 0.6, 8.6, 1.0, false));
+interiorGroup.add(makeBarrel(5.2, 0.6, 6.2, 0.95, true));
+interiorGroup.add(makeBarrel(5.4, 0.6, -5.5, 1.05, false));
+interiorGroup.add(makeBarrel(5.2, 0.6, -8.2, 0.92, false));
+// Slatted grocery bin & burlap flour sacks near the center rear
+interiorGroup.add(box(2.4, 2.1, 3.2, MAT.woodClap, 5.2, 1.65, 1.5));
+for (let i = 0; i < 4; i++) {
+  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), sackMat);
+  sack.scale.set(1.0, 0.65, 1.3);
+  sack.position.set(4.8 + (i % 2) * 1.1, 1.1 + Math.floor(i / 2) * 0.95, -12.2 + (i % 2) * 0.5);
+  interiorGroup.add(sack);
+}
+
+// --- COUNTERTOP DETAILS: BRASS BALANCE SCALES, OPEN LEDGER ($254.15), CLOTH BOLTS ---
+// Brass balance beam scales on East grocery counter
+const scaleGroup = new THREE.Group();
+scaleGroup.position.set(7.3, 3.95, 7.5);
+scaleGroup.add(box(1.1, 0.2, 0.7, MAT.iron, 0, 0.1, 0));
+const sPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.25, 10), MAT.brass);
+sPost.position.y = 0.72;
+scaleGroup.add(sPost);
+scaleGroup.add(box(1.5, 0.08, 0.08, MAT.brass, 0, 1.3, 0));
+[-0.68, 0.68].forEach((px) => {
+  const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.12, 12), MAT.brass);
+  pan.position.set(px, 0.76, 0);
+  scaleGroup.add(pan);
+});
+interiorGroup.add(scaleGroup);
+
+// Open Bound Ledger Book ($254.15!) on West counter
+const ledgerMat = new THREE.MeshStandardMaterial({ map: TEX.ledger, roughness: 0.85 });
+const ledgerCover = box(1.9, 0.14, 1.25, new THREE.MeshStandardMaterial({ color: 0x4b241d, roughness: 0.8 }), -7.4, 4.0, 5.5);
+ledgerCover.rotation.y = 0.18;
+interiorGroup.add(ledgerCover);
+const ledgerPages = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.12), ledgerMat);
+ledgerPages.rotation.x = -Math.PI / 2;
+ledgerPages.rotation.z = -0.18;
+ledgerPages.position.set(-7.4, 4.09, 5.5);
+interiorGroup.add(ledgerPages);
+
+// Unrolled calico cloth bolt on West counter
+const boltDisp = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.2, 12), new THREE.MeshStandardMaterial({ map: TEX.cloths[0], roughness: 0.9 }));
+boltDisp.rotation.z = Math.PI / 2;
+boltDisp.position.set(-7.5, 4.22, 10.6);
+interiorGroup.add(boltDisp);
+
+// Hand-Lettered Interior Sign mounted cleanly above the rear store wall
+const intSign = box(10.8, 2.1, 0.22, new THREE.MeshStandardMaterial({ map: TEX.signInterior, roughness: 0.78 }), 0, 10.6, -20.5);
+interiorGroup.add(intSign);
+
+// --- CAST-IRON POTBELLY STOVE (Rear Center) ---
+const stoveGroup = new THREE.Group();
+stoveGroup.position.set(0, 0.6, -13.5);
+// Stone hearth pad
+stoveGroup.add(box(4.2, 0.22, 4.2, MAT.stone, 0, 0.11, 0, false, true));
+// Base, potbelly drum, fire door, top ring
+const stoveBase = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 1.1, 14), MAT.iron);
+stoveBase.position.y = 0.75; stoveGroup.add(stoveBase);
+const stoveBelly = new THREE.Mesh(new THREE.SphereGeometry(1.38, 14, 12), MAT.iron);
+stoveBelly.scale.set(1, 1.25, 1); stoveBelly.position.y = 2.45; stoveGroup.add(stoveBelly);
+// Glowing ember grate
+const emberMat = new THREE.MeshStandardMaterial({ color: 0x3b1206, emissive: 0xff5a16, emissiveIntensity: 0.9, roughness: 0.8 });
+stoveGroup.add(box(0.85, 0.65, 0.2, emberMat, 0, 2.3, 1.28, false, false));
+const stoveTop = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.9, 14), MAT.iron);
+stoveTop.position.y = 4.05; stoveGroup.add(stoveTop);
+// Black stovepipe rising cleanly through ceiling & upstairs to the roof!
+const stovePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 24.5, 12), MAT.iron);
+stovePipe.position.y = 16.5; stoveGroup.add(stovePipe);
+interiorGroup.add(stoveGroup);
+
+// --- HANGING KEROSENE LAMPS (1869/1890) -> ELECTRIC PENDANTS (1930/Today) ---
+const lampPositions = [
+  new THREE.Vector3(0, 10.6, 11.5),
+  new THREE.Vector3(0, 10.6, 0.5),
+  new THREE.Vector3(0, 10.6, -10.0),
+  new THREE.Vector3(0, 22.8, 8.0), // Upstairs meeting room lamp
+];
+const keroseneChimneys = [];
+const electricShades = [];
+
+lampPositions.forEach((lp, idx) => {
+  const lg = new THREE.Group();
+  lg.position.copy(lp);
+  // Suspension chain/rod
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), MAT.brass);
+  rod.position.y = 1.4; lg.add(rod);
+
+  // Kerosene brass fount & glass chimney (visible in 1869 / 1890)
+  const kero = new THREE.Group();
+  const fount = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.42, 12), MAT.brass);
+  fount.position.y = -0.35; kero.add(fount);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.55, 14, 1, true), MAT.creamTrim);
+  shade.position.y = 0.25; kero.add(shade);
+  const gMat = new THREE.MeshStandardMaterial({ color: 0xfff0cc, emissive: 0xffb347, emissiveIntensity: 0.4, transparent: true, opacity: 0.9 });
+  lampGlobeMats.push(gMat);
+  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.95, 10), gMat);
+  chimney.position.y = 0.22; kero.add(chimney);
+  lg.add(kero);
+  keroseneChimneys.push(kero);
+
+  // Electric pendant frosted globe (visible in 1930 / Today)
+  const elec = new THREE.Group();
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), gMat);
+  elec.add(globe);
+  elec.visible = false;
+  lg.add(elec);
+  electricShades.push(elec);
+
+  // Point light (3 main ground-floor lamps + 1 upstairs)
+  const pt = new THREE.PointLight(0xffb454, 0, 32, 1.7);
+  pt.position.set(0, -0.4, 0);
+  lg.add(pt);
+  keroseneLampLights.push(pt);
+  interiorGroup.add(lg);
+});
+
+// --- SECOND FLOOR: RELIEF SOCIETY MEETING ROOM (South) & STORAGE LOFT (North) ---
+// Tag: INFERRED (two-story form documented; exact room division recreated)
+// Long oak council/meeting table overlooking Center Street
+interiorGroup.add(box(11.0, 0.28, 4.4, MAT.counterWood, 0.6, 17.2, 8.2));
+[[-4.6, 6.4], [5.8, 6.4], [-4.6, 10.0], [5.8, 10.0]].forEach(([lx, lz]) => {
+  interiorGroup.add(box(0.32, 2.8, 0.32, MAT.timber, lx, 15.7, lz));
+});
+// Open minute book on meeting table
+interiorGroup.add(box(1.5, 0.12, 1.05, new THREE.MeshStandardMaterial({ map: TEX.ledger, roughness: 0.85 }), 0.6, 17.42, 8.2));
+
+// Wooden spindle-back meeting chairs around the table
+function makeChair(x, z, rotY) {
+  const cg = new THREE.Group();
+  cg.position.set(x, 14.3, z);
+  cg.rotation.y = rotY;
+  cg.add(box(1.45, 0.16, 1.4, MAT.counterWood, 0, 1.55, 0));
+  [[-0.6, -0.58], [0.6, -0.58], [-0.6, 0.58], [0.6, 0.58]].forEach(([lx, lz]) => {
+    cg.add(box(0.14, 1.55, 0.14, MAT.timber, lx, 0.77, lz));
+  });
+  cg.add(box(1.45, 1.65, 0.14, MAT.timber, 0, 2.45, -0.62));
+  return cg;
+}
+[-3.2, -0.6, 2.0, 4.4].forEach((cx) => {
+  interiorGroup.add(makeChair(cx, 5.2, 0));
+  interiorGroup.add(makeChair(cx, 11.2, Math.PI));
+});
+
+// North Rear Storage Loft: Wooden shipping crates, spare barrels, rolled canvas
+const crateMat = new THREE.MeshStandardMaterial({ map: createSignTexture('PROVO WEST CO-OP', 'DRY GOODS · UTAH TERR.', '#b59262', '#3a2818', '#6b4c2e', 256, 256), roughness: 0.9 });
+interiorGroup.add(box(3.4, 2.8, 3.2, crateMat, 6.5, 15.7, -14.8));
+interiorGroup.add(box(3.0, 2.4, 2.8, crateMat, 6.2, 18.3, -14.6));
+interiorGroup.add(box(3.8, 2.6, 3.2, crateMat, 2.2, 15.6, -16.0));
+interiorGroup.add(makeBarrel(8.8, 14.3, -10.5, 1.0, false));
+interiorGroup.add(makeBarrel(8.6, 14.3, -7.8, 0.95, false));
+
+// ============================================================================
+// PEOPLE: RELIEF SOCIETY WOMEN & SAMUEL S. JONES (DIGNIFIED, TOGGLEABLE)
+// Strictly NO invented names — credited as "The Women of the Provo Relief Society"
+// ============================================================================
+const peopleGroup = new THREE.Group();
+scene.add(peopleGroup);
+
+function makePeriodWoman(x, y, z, rotY, dressHex, apron = true, bonnet = false) {
+  const g = new THREE.Group();
+  const dressMat = new THREE.MeshStandardMaterial({ color: dressHex, roughness: 0.9 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9bfa5, roughness: 0.78 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.85 });
+  const apronMat = new THREE.MeshStandardMaterial({ color: 0xeee8da, roughness: 0.92 });
+
+  // Full-length 1869 pioneer skirt
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 1.12, 3.15, 14), dressMat);
+  skirt.position.y = 1.58; skirt.castShadow = true; g.add(skirt);
+  // Fitted bodice
+  const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 1.45, 12), dressMat);
+  bodice.position.y = 3.8; bodice.castShadow = true; g.add(bodice);
+  // White cotton apron
+  if (apron) {
+    const ap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.96, 2.6, 12, 1, true, -0.65, 1.3), apronMat);
+    ap.position.set(0, 1.9, 0.08); g.add(ap);
+  }
+  // Sleeves / shoulders
+  [-0.56, 0.56].forEach((sx) => {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 1.25, 8), dressMat);
+    arm.position.set(sx, 3.7, 0.1); arm.rotation.z = sx < 0 ? 0.25 : -0.25; g.add(arm);
+  });
+  // Head & neat 1869 hair bun (or sunbonnet)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), skinMat);
+  head.position.y = 4.92; g.add(head);
+  const bun = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), hairMat);
+  bun.position.set(0, 4.98, -0.28); g.add(bun);
+  if (bonnet) {
+    const bon = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.5, 12, 1, true, -1.8, 3.6), apronMat);
+    bon.rotation.x = Math.PI / 2; bon.position.set(0, 5.02, 0.06); g.add(bon);
+  }
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  return g;
+}
+
+function makeSamuelJones(x, y, z, rotY) {
+  const g = new THREE.Group();
+  const coatMat = new THREE.MeshStandardMaterial({ color: 0x2c2825, roughness: 0.85 });
+  const vestMat = new THREE.MeshStandardMaterial({ color: 0x5c4a38, roughness: 0.85 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xd4b598, roughness: 0.8 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: 0xede7d9, roughness: 0.9 });
+
+  // Trousers
+  [-0.26, 0.26].forEach((lx) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 2.75, 10), coatMat);
+    leg.position.set(lx, 1.38, 0); leg.castShadow = true; g.add(leg);
+  });
+  // Period frock coat & waistcoat
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.5, 2.05, 12), coatMat);
+  torso.position.y = 3.7; torso.castShadow = true; g.add(torso);
+  g.add(box(0.45, 1.35, 0.2, vestMat, 0, 3.85, 0.44));
+  g.add(box(0.28, 0.55, 0.22, shirtMat, 0, 4.45, 0.45));
+  // Head & pioneer beard/brim hat
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), skinMat);
+  head.position.y = 5.18; g.add(head);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.07, 14), coatMat);
+  brim.position.y = 5.48; g.add(brim);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.58, 12), coatMat);
+  crown.position.y = 5.76; g.add(crown);
+
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  return g;
+}
+
+// 3 Relief Society women running the store & meeting, plus S. S. Jones
+peopleGroup.add(makePeriodWoman(-9.4, 0.6, 6.2, Math.PI * 0.5, 0x3b4d63, true, false));  // At West dry-goods counter & ledger
+peopleGroup.add(makePeriodWoman(-3.2, 0.6, 10.2, -Math.PI * 0.35, 0x6e3a32, true, true)); // Assisting in front aisle
+peopleGroup.add(makePeriodWoman(-1.4, 14.3, 6.6, 0.15, 0x4b5c43, false, false));          // Upstairs Relief Society meeting
+peopleGroup.add(makeSamuelJones(6.0, 0.6, -2.5, -Math.PI * 0.62));                        // Samuel S. Jones, Manager
+
+// ============================================================================
+// CENTER STREET (132 FT WIDE!), FOUR ERAS, NEIGHBORS, ORCHARDS & HORIZON
+// ============================================================================
+const worldGroup = new THREE.Group();
+scene.add(worldGroup);
+
+// Wide Utah Valley ground plane
+const groundPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(3600, 3600),
+  new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 0.96 })
+);
+groundPlane.rotation.x = -Math.PI / 2;
+groundPlane.position.y = -0.05;
+groundPlane.receiveShadow = true;
+worldGroup.add(groundPlane);
+
+// EXACT 132-FT-WIDE CENTER STREET (Z = +29.5 to +161.5, plus boardwalks/sidewalks on both edges!)
+const streetMat = new THREE.MeshStandardMaterial({ map: TEX.dirt, roughness: 0.95 });
+const streetMesh = new THREE.Mesh(new THREE.PlaneGeometry(1400, 132), streetMat);
+streetMesh.rotation.x = -Math.PI / 2;
+streetMesh.position.set(0, 0.04, 96.0);
+streetMesh.receiveShadow = true;
+worldGroup.add(streetMesh);
+
+// Sidewalk / Boardwalk strip directly in front of 466 W Center (Z = +23.5 to +30.5)
+const walkMat = MAT.boardwalk;
+const northSidewalk = box(600, 0.36, 7.2, walkMat, 0, 0.18, 27.0, false, true);
+const southSidewalk = box(600, 0.36, 7.2, walkMat, 0, 0.18, 165.0, false, true);
+worldGroup.add(northSidewalk, southSidewalk);
+
+// --- ERA-SPECIFIC STREET & NEIGHBOR GROUPS ---
+const era1869Street = new THREE.Group();
+const era1890Street = new THREE.Group();
+const era1930Street = new THREE.Group();
+const eraTodayStreet = new THREE.Group();
+worldGroup.add(era1869Street, era1890Street, era1930Street, eraTodayStreet);
+
+// 1869: Hitching Rail, Pioneer Irrigation Ditch, Wooden Supply Wagon
+function makeHitchingRail(x, z) {
+  const g = new THREE.Group();
+  g.add(box(0.38, 3.6, 0.38, MAT.timber, -4.5, 1.8, 0));
+  g.add(box(0.38, 3.6, 0.38, MAT.timber, 4.5, 1.8, 0));
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 10.2, 8), MAT.timber);
+  bar.rotation.z = Math.PI / 2; bar.position.y = 3.2; g.add(bar);
+  g.position.set(x, 0, z);
+  return g;
+}
+era1869Street.add(makeHitchingRail(-10.5, 31.8));
+era1869Street.add(makeHitchingRail(11.5, 31.8));
+era1890Street.add(makeHitchingRail(-11.0, 31.8));
+
+// Pioneer irrigation water ditch along the boardwalk edge (iconic 1869 Provo feature!)
+const ditchWater = new THREE.Mesh(
+  new THREE.PlaneGeometry(460, 2.2),
+  new THREE.MeshStandardMaterial({ color: 0x4a6b73, roughness: 0.2, metalness: 0.15 })
+);
+ditchWater.rotation.x = -Math.PI / 2;
+ditchWater.position.set(0, 0.08, 31.6);
+era1869Street.add(ditchWater);
+
+// Wooden Pioneer Supply Wagon parked outside in 1869 & 1890
+function makeWagon(x, z, rotY) {
+  const wg = new THREE.Group();
+  wg.position.set(x, 0, z); wg.rotation.y = rotY;
+  // Wagon bed
+  wg.add(box(11.5, 2.2, 5.2, MAT.woodClap, 0, 3.8, 0));
+  wg.add(box(11.0, 0.4, 4.8, MAT.timber, 0, 2.6, 0));
+  // Wooden spoked wheels
+  [[-3.8, -2.7], [-3.8, 2.7], [3.8, -2.7], [3.8, 2.7]].forEach(([wx, wz]) => {
+    const r = wx < 0 ? 1.9 : 2.2;
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(r, 0.16, 8, 16), MAT.timber);
+    wheel.position.set(wx, r, wz); wheel.castShadow = true; wg.add(wheel);
+    for (let s = 0; s < 4; s++) {
+      const spoke = box(r * 1.95, 0.12, 0.12, MAT.timber, wx, r, wz);
+      spoke.rotation.z = (s * Math.PI) / 4;
+      wg.add(spoke);
+    }
+  });
+  // Cargo barrels & flour sacks inside wagon
+  wg.add(makeBarrel(-1.6, 2.9, 0.6, 0.85, false));
+  wg.add(makeBarrel(1.4, 2.9, -0.5, 0.85, false));
+  // Canvas hoop cover bowed over rear
+  const hoop = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.65, 2.65, 7.6, 14, 1, true, 0, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xebe3cf, roughness: 0.95, side: THREE.DoubleSide })
+  );
+  hoop.rotation.z = Math.PI / 2;
+  hoop.position.set(1.2, 4.9, 0);
+  wg.add(hoop);
+  return wg;
+}
+era1869Street.add(makeWagon(19.5, 38.5, 0.08));
+era1890Street.add(makeWagon(-22.0, 39.2, -0.06));
+
+// 1890: Wooden Utility/Telegraph Poles & Gas Streetlamp
+[-42, 42].forEach((px) => {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.48, 26, 8), MAT.timber);
+  pole.position.set(px, 13, 31.2); pole.castShadow = true;
+  era1890Street.add(pole);
+  era1890Street.add(box(5.5, 0.35, 0.35, MAT.timber, px, 24.2, 31.2));
+});
+
+// Cast-iron Streetlamp (used in 1890, 1930, Today)
+function makeStreetLamp(x, z, parent) {
+  const lg = new THREE.Group();
+  lg.position.set(x, 0.3, z);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 13.5, 10), MAT.iron);
+  post.position.y = 6.75; lg.add(post);
+  const gMat = new THREE.MeshStandardMaterial({ color: 0xfff3d4, emissive: 0xffc66e, emissiveIntensity: 0.35 });
+  lampGlobeMats.push(gMat);
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 10), gMat);
+  globe.position.y = 14.0; lg.add(globe);
+  const pt = new THREE.PointLight(0xffcb78, 0, 62, 1.5);
+  pt.position.y = 14.0; lg.add(pt);
+  streetLampLights.push(pt);
+  parent.add(lg);
+}
+makeStreetLamp(-20, 30.2, era1890Street);
+makeStreetLamp(-20, 30.2, era1930Street);
+makeStreetLamp(24, 30.2, era1930Street);
+makeStreetLamp(-22, 30.2, eraTodayStreet);
+makeStreetLamp(24, 30.2, eraTodayStreet);
+
+// 1930 & Today: Road markings + Vintage 1930s Automobiles + Contemporary Cars
+const centerLine1930 = box(900, 0.04, 0.65, new THREE.MeshStandardMaterial({ color: 0xe6d690, roughness: 0.85 }), 0, 0.08, 96);
+era1930Street.add(centerLine1930);
+eraTodayStreet.add(box(900, 0.04, 0.55, new THREE.MeshStandardMaterial({ color: 0xe8c448, roughness: 0.85 }), 0, 0.08, 95.3));
+eraTodayStreet.add(box(900, 0.04, 0.55, new THREE.MeshStandardMaterial({ color: 0xe8c448, roughness: 0.85 }), 0, 0.08, 96.7));
+// Crosswalk bars near 500 West / Pioneer Park intersection
+for (let cz = 36; cz <= 156; cz += 9) {
+  eraTodayStreet.add(box(9, 0.05, 4.2, new THREE.MeshStandardMaterial({ color: 0xeceae2, roughness: 0.9 }), -66, 0.09, cz));
+}
+
+function makeCar(x, z, rotY, colorHex, isVintage1930) {
+  const cg = new THREE.Group();
+  cg.position.set(x, 0.05, z); cg.rotation.y = rotY;
+  const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35, metalness: 0.45 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.9 });
+  if (isVintage1930) {
+    // 1930 Model A / boxy sedan silhouette
+    cg.add(box(13.2, 2.2, 5.4, bodyMat, 0, 2.3, 0));
+    cg.add(box(7.2, 2.6, 5.0, bodyMat, -1.2, 4.5, 0));
+    cg.add(box(7.35, 1.5, 4.7, MAT.glassDay, -1.2, 4.65, 0));
+    cg.add(box(4.6, 1.8, 3.8, bodyMat, 4.1, 2.8, 0)); // hood
+  } else {
+    // Modern compact sedan / wagon
+    cg.add(box(14.5, 2.1, 6.0, bodyMat, 0, 2.0, 0));
+    cg.add(box(8.0, 1.9, 5.2, bodyMat, -0.8, 3.85, 0));
+    cg.add(box(8.15, 1.35, 4.9, MAT.glassDay, -0.8, 3.9, 0));
+  }
+  [[-4.4, -2.75], [-4.4, 2.75], [4.4, -2.75], [4.4, 2.75]].forEach(([wx, wz]) => {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.65, 14), tireMat);
+    w.rotation.x = Math.PI / 2; w.position.set(wx, 1.25, wz); w.castShadow = true; cg.add(w);
+  });
+  return cg;
+}
+era1930Street.add(makeCar(20, 39.5, 0.03, 0x26332e, true));
+era1930Street.add(makeCar(-26, 40.0, -0.02, 0x422220, true));
+era1930Street.add(makeCar(58, 128, Math.PI, 0x2a2f38, true));
+
+eraTodayStreet.add(makeCar(22, 39.5, 0.0, 0x3b4f66, false));
+eraTodayStreet.add(makeCar(-27, 40.0, 0.0, 0x7c362e, false));
+eraTodayStreet.add(makeCar(64, 130, Math.PI, 0xd4d0c6, false));
+
+// --- NEIGHBORING BUILDINGS (Early Provo Frame/Adobe -> Commercial Brick Block) ---
+const neighborsEarly = new THREE.Group();
+const neighborsModern = new THREE.Group();
+worldGroup.add(neighborsEarly, neighborsModern);
+
+function makeNeighbor(parent, x, z, w, h, d, wallMat, roofCol, pitched = false) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.add(box(w, h, d, wallMat, 0, h / 2, 0));
+  if (pitched) {
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.76, h * 0.42, 4), new THREE.MeshStandardMaterial({ color: roofCol, roughness: 0.9 }));
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = h + h * 0.21;
+    g.add(roof);
+  } else {
+    g.add(box(w + 0.5, 1.4, d + 0.5, new THREE.MeshStandardMaterial({ color: roofCol, roughness: 0.85 }), 0, h + 0.7, 0));
+  }
+  // Simple front windows with dark interior backing & timber frames
+  const darkBack = new THREE.MeshStandardMaterial({ color: 0x26211c, roughness: 0.9 });
+  for (let wx = -w * 0.3; wx <= w * 0.31; wx += Math.max(w * 0.3, 6)) {
+    g.add(box(3.3, 4.7, 0.18, darkBack, wx, h * 0.65, d / 2 + 0.08, false, false));
+    g.add(box(3.7, 0.35, 0.32, MAT.timber, wx, h * 0.65 + 2.45, d / 2 + 0.12, false, false));
+    g.add(box(3.7, 0.3, 0.32, MAT.stone, wx, h * 0.65 - 2.45, d / 2 + 0.12, false, false));
+    g.add(box(3.6, 5.4, 0.2, darkBack, wx, 3.2, d / 2 + 0.08, false, false));
+    g.add(box(4.0, 0.35, 0.32, MAT.timber, wx, 6.0, d / 2 + 0.12, false, false));
+  }
+  parent.add(g);
+}
+
+// 1869 Early Provo: modest adobe/frame neighbors with wide open pioneer lots
+makeNeighbor(neighborsEarly, 44, -2, 24, 15, 32, MAT.adobeWall, 0x5c4632, true);
+makeNeighbor(neighborsEarly, 92, 4, 28, 22, 38, MAT.woodClap, 0x4c3a2a, false);
+makeNeighbor(neighborsEarly, -48, 4, 22, 14, 28, MAT.adobeWall, 0x614933, true);
+makeNeighbor(neighborsEarly, 38, 192, 26, 16, 30, MAT.woodClap, 0x564331, true); // across Center St
+
+// 1890 / 1930 / Today: Fuller brick commercial neighbors (including 450 W Center adjacent east!)
+const neighborBrickA = new THREE.MeshStandardMaterial({ color: 0x8f4d3c, roughness: 0.88 });
+const neighborBrickB = new THREE.MeshStandardMaterial({ color: 0xa68968, roughness: 0.86 });
+makeNeighbor(neighborsModern, 34, 2, 36, 26, 44, neighborBrickA, 0x59372c, false);   // Adjacent 450 W Center!
+makeNeighbor(neighborsModern, 84, 2, 44, 29, 46, neighborBrickB, 0x52453b, false);
+makeNeighbor(neighborsModern, -38, 4, 28, 22, 40, neighborBrickB, 0x4b423a, false);
+makeNeighbor(neighborsModern, 42, 194, 48, 24, 42, neighborBrickA, 0x4a3b34, false);
+
+// --- REAR PIONEER GARDENS, ORCHARDS & PIONEER PARK TREES ---
+function makeTree(x, z, scale = 1, blossom = false) {
+  const tg = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45 * scale, 0.72 * scale, 7.5 * scale, 8), MAT.timber);
+  trunk.position.y = 3.75 * scale; trunk.castShadow = true; tg.add(trunk);
+  const folCol = blossom ? 0xe5d8c8 : (scale > 1.2 ? 0x466335 : 0x53733d);
+  const folMat = new THREE.MeshStandardMaterial({ color: folCol, roughness: 0.92 });
+  const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(4.6 * scale, 1), folMat);
+  c1.position.set(0, 9.5 * scale, 0); c1.castShadow = true; tg.add(c1);
+  const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(3.4 * scale, 1), folMat);
+  c2.position.set(2.4 * scale, 8.2 * scale, 1.4 * scale); tg.add(c2);
+  tg.position.set(x, 0, z);
+  return tg;
+}
+
+// Rear gardens & fruit orchards behind 466 W Center (-Z)
+const rearGardenGroup = new THREE.Group();
+worldGroup.add(rearGardenGroup);
+// Split-rail wooden fence around rear lot
+for (let fx = -28; fx <= 28; fx += 8) {
+  rearGardenGroup.add(box(0.32, 4.2, 0.32, MAT.timber, fx, 2.1, -92));
+}
+rearGardenGroup.add(box(56, 0.25, 0.22, MAT.timber, 0, 3.2, -92));
+rearGardenGroup.add(box(56, 0.25, 0.22, MAT.timber, 0, 1.8, -92));
+// Vegetable garden soil beds
+const soilMat = new THREE.MeshStandardMaterial({ color: 0x5c4734, roughness: 0.98 });
+for (let gx = -12; gx <= 12; gx += 6) {
+  rearGardenGroup.add(box(4.2, 0.45, 22, soilMat, gx, 0.22, -46, false, true));
+}
+// Orchard trees behind the garden
+[[-18, -68], [-5, -74], [9, -68], [21, -76], [-16, -84], [4, -85]].forEach(([tx, tz], idx) => {
+  rearGardenGroup.add(makeTree(tx, tz, 0.85 + (idx % 2) * 0.2, idx % 3 === 0));
+});
+
+// Pioneer Park trees to the West (-X, around 500 West)
+[[-108, 52], [-126, 86], [-102, 134], [-134, 174], [-152, 62], [-165, 118], [-144, 152], [-112, 198]].forEach(([tx, tz], i) => {
+  worldGroup.add(makeTree(tx, tz, 1.35 + (i % 3) * 0.22, false));
+});
+// Street trees for Today era
+[-52, 54].forEach((tx) => eraTodayStreet.add(makeTree(tx, 30.2, 0.9, false)));
+
+// --- DISTANT GEOGRAPHY: WASATCH MOUNTAINS EAST (+X) & UTAH LAKE GLINT WEST (-X) ---
+function createWasatchRange() {
+  // Sculpted organic Wasatch Front ridge (Provo Peak, Y Mountain, Slate Canyon)
+  const g = new THREE.Group();
+  const segX = 42, segZ = 96;
+  const geo = new THREE.PlaneGeometry(1100, 3200, segX, segZ);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+
+  const cBase = new THREE.Color(0x5b6959);   // Foothill sage/scrub
+  const cMid  = new THREE.Color(0x6d7885);   // Limestone/granite slopes
+  const cHigh = new THREE.Color(0x8893a0);   // High alpine crags
+  const cSnow = new THREE.Color(0xe6ebf2);   // Spring Wasatch snow ridges
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i); // -550 (valley foothill) .. +550 (high ridge east)
+    const lz = pos.getZ(i); // -1600 .. +1600 (north .. south)
+    const nx = (lx + 550) / 1100; // 0 at west foothill edge, 1 at east back
+    const envX = Math.sin(Math.min(1, nx * 1.15) * Math.PI * 0.88);
+    const envZ = 1 - Math.pow(Math.abs(lz) / 1650, 2.2);
+
+    // Multi-frequency geological ridges & canyons (Rock Canyon, Y Mtn, Slate Canyon, Provo Peak)
+    const ridge1 = Math.sin(lz * 0.0042 + 0.6) * 0.5 + 0.5;
+    const ridge2 = Math.sin(lz * 0.0105 + lx * 0.005) * 0.5 + 0.5;
+    const crag   = Math.sin(lz * 0.023 - lx * 0.017) * Math.cos(lz * 0.015 + lx * 0.011);
+    const provoPeak = Math.exp(-Math.pow((lz - 260) / 380, 2)) * 210;
+    const yMountain = Math.exp(-Math.pow((lz + 220) / 300, 2)) * 165;
+    const timpanogosHint = Math.exp(-Math.pow((lz + 920) / 420, 2)) * 240;
+
+    let h = Math.max(0, envX * Math.max(0, envZ) * (250 + ridge1 * 170 + ridge2 * 85 + crag * 42) + envX * (provoPeak + yMountain + timpanogosHint));
+    // Taper sharply down to valley floor along west edge
+    if (nx < 0.12) h *= nx / 0.12;
+    pos.setY(i, h - 4);
+
+    // Natural elevation coloring + subtle snow in high gullies
+    const snowLine = 395 + Math.sin(lz * 0.019) * 38 + crag * 22;
+    if (h < 130) tmp.copy(cBase).lerp(cMid, h / 130);
+    else if (h < snowLine) tmp.copy(cMid).lerp(cHigh, (h - 130) / (snowLine - 130));
+    else tmp.copy(cHigh).lerp(cSnow, Math.min(1, (h - snowLine) / 95));
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mtnMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }));
+  mtnMesh.position.set(1080, 0, 0);
+  g.add(mtnMesh);
+  return g;
+}
+const wasatchGroup = createWasatchRange();
+worldGroup.add(wasatchGroup);
+
+// Utah Lake Glint to the West (-X) + organic distant Lake Mountains ridge
+const utahLakeMat = new THREE.MeshStandardMaterial({ color: 0x6d99b8, roughness: 0.14, metalness: 0.55 });
+const utahLake = new THREE.Mesh(new THREE.PlaneGeometry(780, 2600), utahLakeMat);
+utahLake.rotation.x = -Math.PI / 2;
+utahLake.position.set(-1080, 0.25, 0);
+worldGroup.add(utahLake);
+
+const lakeRidgeGeo = new THREE.PlaneGeometry(420, 2600, 16, 48);
+lakeRidgeGeo.rotateX(-Math.PI / 2);
+const lrPos = lakeRidgeGeo.attributes.position;
+for (let i = 0; i < lrPos.count; i++) {
+  const lx = lrPos.getX(i), lz = lrPos.getZ(i);
+  const ex = Math.cos((lx / 210) * Math.PI * 0.5);
+  const h = Math.max(0, ex * (115 + Math.sin(lz * 0.004) * 55 + Math.sin(lz * 0.013 + lx * 0.01) * 28));
+  lrPos.setY(i, h - 4);
+}
+lakeRidgeGeo.computeVertexNormals();
+const lakeRidge = new THREE.Mesh(lakeRidgeGeo, new THREE.MeshStandardMaterial({ color: 0x7a8592, roughness: 0.96, flatShading: true }));
+lakeRidge.position.set(-1580, 0, 0);
+worldGroup.add(lakeRidge);
+
+// ============================================================================
+// 3D PROJECTED HOTSPOTS & CUTAWAY LAYER CALLOUT TAGS
+// ============================================================================
+const hotspotEls = new Map();
+HOTSPOTS.forEach((hs) => {
+  const el = document.createElement('div');
+  el.className = 'hotspot-pin';
+  el.innerHTML = `<div class="hotspot-dot">${hs.num}</div><div class="hotspot-tag">${hs.title}</div>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openInfoCard(hs.id);
+  });
+  labelsLayer.appendChild(el);
+  hotspotEls.set(hs.id, el);
+});
+
+// Architectural Layer Date Callouts (shown during Peel Brick & X-Ray Core!)
+const adobeTagEl = document.createElement('div');
+adobeTagEl.className = 'layer-callout adobe-tag';
+adobeTagEl.innerHTML = `<span>c. 1866 Adobe &amp; Wood Core</span><span class="subline">A. J. Stewart Store · Documented</span>`;
+adobeTagEl.style.display = 'none';
+labelsLayer.appendChild(adobeTagEl);
+
+const brickTagEl = document.createElement('div');
+brickTagEl.className = 'layer-callout brick-tag';
+brickTagEl.innerHTML = `<span>c. 1890 Brick Commercial Facade</span><span class="subline">Early Commercial Wrapping · Documented</span>`;
+brickTagEl.style.display = 'none';
+labelsLayer.appendChild(brickTagEl);
+
+// ============================================================================
+// ERA SWITCHING, CUTAWAY / PEEL / X-RAY & LIGHTING UPDATES
+// ============================================================================
+function applyEra(eraKey) {
+  state.era = eraKey;
+  const info = ERAS[eraKey];
+  document.getElementById('era-badge').textContent = info.badge;
+  document.getElementById('era-caption').textContent = info.caption;
+  document.querySelectorAll('#grp-era .btn').forEach((b) => b.classList.toggle('active', b.dataset.era === eraKey));
+
+  const is1869 = eraKey === '1869';
+  const is1890 = eraKey === '1890';
+  const is1930 = eraKey === '1930';
+  const isToday = eraKey === 'today';
+
+  // Building skin visibility
+  coreFront1869Only.visible = is1869;
+  brickSkinGroup.visible = !is1869;
+
+  // Brick facade finish & signage per era
+  const usePainted = isToday;
+  brickMeshes.forEach((m) => {
+    if (state.cutaway !== 'xray') m.material = usePainted ? MAT.brickPainted : MAT.brick1890;
+  });
+  corniceMeshes.forEach((m) => {
+    if (state.cutaway !== 'xray') m.material = usePainted ? MAT.corniceToday : MAT.cornice1890;
+  });
+
+  if (is1890) facadeSignMat.map = TEX.sign1890;
+  else if (is1930) facadeSignMat.map = TEX.sign1930;
+  else if (isToday) facadeSignMat.map = TEX.signToday;
+  facadeSignMat.needsUpdate = true;
+
+  awningMesh.visible = is1890 || isToday;
+  awningMesh.material = isToday ? MAT.awningToday : MAT.awning1890;
+  plaqueMesh.visible = isToday;
+
+  // Street surface & sidewalks
+  streetMat.map = (is1869 || is1890) ? TEX.dirt : TEX.asphalt;
+  streetMat.color.setHex(is1890 ? 0xbaa88c : 0xffffff);
+  streetMat.needsUpdate = true;
+  const swMat = (is1869 || is1890) ? MAT.boardwalk : MAT.concrete;
+  northSidewalk.material = swMat;
+  southSidewalk.material = swMat;
+
+  // Era street props & neighbors
+  era1869Street.visible = is1869;
+  era1890Street.visible = is1890;
+  era1930Street.visible = is1930;
+  eraTodayStreet.visible = isToday;
+  neighborsEarly.visible = is1869;
+  neighborsModern.visible = !is1869;
+  rearGardenGroup.visible = is1869 || is1890;
+
+  // Interior lamps: Kerosene in 1869/1890 vs Electric in 1930/Today
+  const useElectric = is1930 || isToday;
+  keroseneChimneys.forEach((k) => { k.visible = !useElectric; });
+  electricShades.forEach((e) => { e.visible = useElectric; });
+
+  // People: Relief Society women & S. S. Jones visible in 1869 & 1890 when toggled on
+  peopleGroup.visible = state.showPeople && (is1869 || is1890);
+
+  applyCutawayVisuals();
+  updateLighting();
+}
+
+function applyCutawayVisuals() {
+  const mode = state.cutaway;
+  const peelBar = document.getElementById('peel-bar');
+  peelBar.classList.toggle('visible', mode === 'peel');
+  document.querySelectorAll('#grp-cut .btn').forEach((b) => b.classList.toggle('sub-active', b.dataset.cut === mode));
+
+  // Reset positions & visibility
+  brickFrontPlate.position.set(0, 0, 0);
+  brickWestVeneer.position.set(0, 0, 0);
+  brickEastVeneer.position.set(0, 0, 0);
+  brickEastVeneer.visible = true;
+  brickFrontPlate.visible = true;
+  coreEastCutGroup.visible = true;
+  coreRoofGroup.visible = true;
+
+  const isXray = mode === 'xray';
+  const usePainted = state.era === 'today';
+
+  brickMeshes.forEach((m) => {
+    m.material = isXray ? MAT.brickXray : (usePainted ? MAT.brickPainted : MAT.brick1890);
+  });
+  corniceMeshes.forEach((m) => {
+    m.material = isXray ? MAT.brickXray : (usePainted ? MAT.corniceToday : MAT.cornice1890);
+  });
+  brickWireframes.forEach((wf) => { wf.visible = isXray; });
+
+  if (mode === 'peel') {
+    // Peel the c. 1890 brick skin cleanly outward to expose the c. 1866 adobe core!
+    const p = state.peelAmount;
+    brickFrontPlate.position.set(0, 0, p * 15.5);
+    brickWestVeneer.position.set(-p * 11.5, 0, 0);
+    brickEastVeneer.position.set(p * 11.5, 0, 0);
+  } else if (mode === 'interior') {
+    // Open roof & east walls so Orbit mode sees straight into both store floors
+    coreRoofGroup.visible = false;
+    coreEastCutGroup.visible = false;
+    brickEastVeneer.visible = false;
+  }
+
+  // Show dated layer callouts when peeling or X-raying (in brick eras)
+  const showLayerTags = (mode === 'peel' || mode === 'xray') && state.era !== '1869';
+  adobeTagEl.style.display = showLayerTags ? 'flex' : 'none';
+  brickTagEl.style.display = showLayerTags ? 'flex' : 'none';
+}
+
+function setCutaway(mode) {
+  // If user clicks Peel Brick or X-Ray Core while in 1869 (before brick existed), switch smoothly to 1890!
+  if ((mode === 'peel' || mode === 'xray') && state.era === '1869') {
+    state.cutaway = mode;
+    applyEra('1890');
+    return;
+  }
+  state.cutaway = mode;
+  applyCutawayVisuals();
+}
+
+function activatePeelDemo() {
+  state.peelAmount = 0.78;
+  document.getElementById('peel-slider').value = 78;
+  document.getElementById('peel-readout').textContent = '78% peeled';
+  setCutaway('peel');
+  animateCamera(new THREE.Vector3(-42, 22, 74), new THREE.Vector3(0, 14, 22));
+}
+
+function updateLighting() {
+  const hr = state.timeOfDay;
+  // Format readout
+  const whole = Math.floor(hr);
+  const mins = Math.round((hr - whole) * 60) % 60;
+  const ampm = whole >= 12 ? 'PM' : 'AM';
+  const h12 = ((whole + 11) % 12) + 1;
+  document.getElementById('time-readout').textContent = `${h12}:${mins < 10 ? '0' : ''}${mins} ${ampm}`;
+
+  // Sun angle from 6:30 AM (east) to 8:00 PM (west)
+  const dayFrac = THREE.MathUtils.clamp((hr - 6.0) / 14.0, 0, 1);
+  const elev = Math.sin(dayFrac * Math.PI); // 0 at sunrise/sunset, 1 at noon
+  const az = THREE.MathUtils.lerp(0.15, Math.PI - 0.15, dayFrac); // East (+X) -> South (+Z) -> West (-X)
+
+  const dist = 210;
+  sunLight.position.set(Math.cos(az) * dist, Math.max(12, elev * 185), Math.sin(az) * dist * 0.72 + 25);
+
+  const duskFactor = THREE.MathUtils.clamp(1 - elev * 2.1, 0, 1); // 0 = bright day, 1 = dusk/night
+  state.isDusk = duskFactor > 0.45;
+  const ddBtn = document.getElementById('btn-daydusk');
+  ddBtn.textContent = state.isDusk ? (state.era === '1869' || state.era === '1890' ? 'Lamplight' : 'Dusk') : 'Day';
+
+  // Sky gradient colors
+  const topDay = new THREE.Color(0x4b7bb5), topDusk = new THREE.Color(0x161f38);
+  const horDay = new THREE.Color(0xdbe6f2), horDusk = new THREE.Color(hr > 18.8 ? 0x2a2736 : 0xd87a4e);
+  skyUniforms.topColor.value.copy(topDay).lerp(topDusk, duskFactor);
+  skyUniforms.horizonColor.value.copy(horDay).lerp(horDusk, duskFactor);
+  scene.fog.color.copy(skyUniforms.horizonColor.value);
+
+  // Sun & ambient intensities
+  const sunColDay = new THREE.Color(0xfff5e0), sunColDusk = new THREE.Color(0xff8e4f);
+  sunLight.color.copy(sunColDay).lerp(sunColDusk, duskFactor);
+  sunLight.intensity = THREE.MathUtils.lerp(1.7, 0.16, duskFactor);
+  hemiLight.intensity = THREE.MathUtils.lerp(0.75, 0.24, duskFactor);
+  interiorAmbient.intensity = THREE.MathUtils.lerp(18, 6, duskFactor);
+
+  // Interior kerosene vs electric lamps glow warmly at dusk (and subtly by day inside)
+  const isElectric = state.era === '1930' || state.era === 'today';
+  const lampCol = isElectric ? 0xffe4b0 : 0xff9d3b;
+  const lampIntensity = THREE.MathUtils.lerp(14, 62, duskFactor);
+  keroseneLampLights.forEach((pt) => {
+    pt.color.setHex(lampCol);
+    pt.userData.baseIntensity = lampIntensity;
+    pt.intensity = lampIntensity;
+  });
+  lampGlobeMats.forEach((m) => {
+    m.emissive.setHex(lampCol);
+    m.emissiveIntensity = THREE.MathUtils.lerp(0.3, 2.2, duskFactor);
+  });
+  streetLampLights.forEach((pt) => {
+    pt.intensity = duskFactor > 0.3 ? duskFactor * 85 : 0;
+  });
+  stoveEmberLight.intensity = THREE.MathUtils.lerp(4, 24, duskFactor);
+}
+
+// ============================================================================
+// CAMERA PRESETS & WALK MODE (WASD + DRAG + TOUCH JOYSTICK + AUTO STAIRS)
+// ============================================================================
+const VIEWS = {
+  street:   { pos: new THREE.Vector3(-42, 18, 78),   target: new THREE.Vector3(0, 12, 10),   cut: null },
+  store:    { pos: new THREE.Vector3(0.4, 6.2, 18.5), target: new THREE.Vector3(-1.5, 5.4, -6), cut: 'none' },
+  upstairs: { pos: new THREE.Vector3(-6.2, 19.6, 15.8), target: new THREE.Vector3(1.5, 17.0, 2.0), cut: 'none' },
+  aerial:   { pos: new THREE.Vector3(-108, 64, 138), target: new THREE.Vector3(6, 10, 20),   cut: null },
+};
+
+function animateCamera(toPos, toTarget, duration = 0.85) {
+  if (state.mode === 'walk') setMode('orbit');
+  state.cameraAnim = {
+    startPos: camera.position.clone(),
+    startTarget: controls.target.clone(),
+    endPos: toPos.clone(),
+    endTarget: toTarget.clone(),
+    t: 0,
+    duration,
+  };
+}
+
+function jumpToView(key) {
+  const v = VIEWS[key];
+  if (!v) return;
+  if (v.cut !== null && state.cutaway !== v.cut) setCutaway(v.cut);
+  animateCamera(v.pos, v.target);
+}
+
+// Walk Mode State
+const walk = {
+  pos: new THREE.Vector3(0, 5.8, 36), // Starts on Center St boardwalk facing front door!
+  yaw: 0,      // Looking straight North (-Z) into the store
+  pitch: -0.04,
+  floor: 0,    // 0 = ground/street, 1 = upstairs
+  keys: new Set(),
+  dragging: false,
+  lastX: 0,
+  lastY: 0,
+  stickX: 0,
+  stickY: 0,
+};
+
+function setMode(mode) {
+  state.mode = mode;
+  const isWalk = mode === 'walk';
+  controls.enabled = !isWalk;
+  document.getElementById('btn-orbit').classList.toggle('sub-active', !isWalk);
+  document.getElementById('btn-walk').classList.toggle('sub-active', isWalk);
+  document.getElementById('walk-hint').classList.toggle('visible', isWalk);
+
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  document.getElementById('mobile-stick').classList.toggle('visible', isWalk && isTouch);
+  document.getElementById('mobile-floor-btns').classList.toggle('visible', isWalk);
+
+  if (isWalk) {
+    state.cameraAnim = null;
+    // Place walker right on the boardwalk facing the front door (or inside if already inside)
+    if (camera.position.z < 20 && Math.abs(camera.position.x) < 12) {
+      walk.pos.set(THREE.MathUtils.clamp(camera.position.x, -4, 4), camera.position.y > 13 ? 19.6 : 5.9, THREE.MathUtils.clamp(camera.position.z, -14, 18));
+      walk.floor = camera.position.y > 13 ? 1 : 0;
+    } else {
+      walk.pos.set(0, 5.9, 36.5);
+      walk.yaw = 0;
+      walk.pitch = -0.02;
+      walk.floor = 0;
+    }
+    syncWalkCamera();
+  } else {
+    // Smoothly hand target back to OrbitControls in front of camera
+    const fwd = new THREE.Vector3(0, 0, -14).applyEuler(new THREE.Euler(walk.pitch, walk.yaw, 0, 'YXZ'));
+    controls.target.copy(camera.position).add(fwd);
+    controls.update();
+  }
+}
+
+function syncWalkCamera() {
+  camera.position.copy(walk.pos);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = walk.yaw;
+  camera.rotation.x = walk.pitch;
+  camera.rotation.z = 0;
+}
+
+function updateWalk(dt) {
+  if (state.mode !== 'walk') return;
+  let moveF = 0, moveR = 0;
+  if (walk.keys.has('KeyW') || walk.keys.has('ArrowUp')) moveF += 1;
+  if (walk.keys.has('KeyS') || walk.keys.has('ArrowDown')) moveF -= 1;
+  if (walk.keys.has('KeyD') || walk.keys.has('ArrowRight')) moveR += 1;
+  if (walk.keys.has('KeyA') || walk.keys.has('ArrowLeft')) moveR -= 1;
+  moveF -= walk.stickY;
+  moveR += walk.stickX;
+
+  if (Math.abs(moveF) > 0.01 || Math.abs(moveR) > 0.01) {
+    const speed = 14.5 * dt;
+    const sinY = Math.sin(walk.yaw), cosY = Math.cos(walk.yaw);
+    const nx = walk.pos.x + (-sinY * moveF + cosY * moveR) * speed;
+    const nz = walk.pos.z + (-cosY * moveF - sinY * moveR) * speed;
+
+    // Gentle collision: allow walking freely outside, right through the front doorway (|X| < 3.0),
+    // and throughout the interior store & stairwell
+    let canMove = true;
+    const wasInside = Math.abs(walk.pos.x) < 12.2 && walk.pos.z > -20.5 && walk.pos.z < 21.0;
+    const willInside = Math.abs(nx) < 12.2 && nz > -20.5 && nz < 21.0;
+
+    // Crossing the front wall line (Z ~ 21..24) must go through the open central doorway
+    if ((walk.pos.z >= 21.0 && nz < 21.0) || (walk.pos.z < 21.0 && nz >= 21.0)) {
+      if (Math.abs(nx) > 3.1 && Math.abs(nx) < 14.4 && walk.floor === 0) canMove = false;
+    }
+    // Keep inside bounds if walking on 2nd floor
+    if (walk.floor === 1) {
+      if (Math.abs(nx) > 11.2 || nz < -19.8 || nz > 19.6) canMove = false;
+    } else if (wasInside && !willInside && nz < 20.5) {
+      // Prevent walking through west/east/north adobe walls
+      canMove = false;
+    }
+
+    if (canMove) {
+      walk.pos.x = THREE.MathUtils.clamp(nx, -95, 95);
+      walk.pos.z = THREE.MathUtils.clamp(nz, -85, 145);
+    }
+  }
+
+  // Automatic smooth stair climbing along northwest stairwell (X: -11.6 .. -7.6, Z: -17.5 .. -3.5)
+  const onStairs = walk.pos.x > -11.6 && walk.pos.x < -7.5 && walk.pos.z < -3.5 && walk.pos.z > -18.2;
+  let targetY = walk.floor === 1 ? 19.6 : (walk.pos.z < 22 ? 5.9 : 5.7);
+  if (onStairs) {
+    const frac = THREE.MathUtils.clamp((-3.8 - walk.pos.z) / 13.4, 0, 1);
+    targetY = 5.9 + frac * 13.7;
+    if (frac > 0.85) walk.floor = 1;
+    else if (frac < 0.15) walk.floor = 0;
+  }
+  walk.pos.y = THREE.MathUtils.lerp(walk.pos.y, targetY, Math.min(1, dt * 10));
+  syncWalkCamera();
+}
+
+// Keyboard & Pointer Listeners for Walk Mode
+window.addEventListener('keydown', (e) => {
+  if (state.mode === 'walk') {
+    if (e.code === 'Escape') { setMode('orbit'); return; }
+    walk.keys.add(e.code);
+  }
+});
+window.addEventListener('keyup', (e) => walk.keys.delete(e.code));
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (state.mode === 'walk') {
+    walk.dragging = true;
+    walk.lastX = e.clientX;
+    walk.lastY = e.clientY;
+  }
+});
+window.addEventListener('pointermove', (e) => {
+  if (state.mode === 'walk' && walk.dragging) {
+    const dx = e.clientX - walk.lastX;
+    const dy = e.clientY - walk.lastY;
+    walk.lastX = e.clientX; walk.lastY = e.clientY;
+    walk.yaw -= dx * 0.0042;
+    walk.pitch = THREE.MathUtils.clamp(walk.pitch - dy * 0.0036, -1.1, 1.1);
+    syncWalkCamera();
+  }
+});
+window.addEventListener('pointerup', () => { walk.dragging = false; });
+
+// Mobile Touch Joystick
+const stickEl = document.getElementById('mobile-stick');
+const knobEl = document.getElementById('mobile-stick-knob');
+let stickTouchId = null;
+stickEl.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  stickTouchId = e.pointerId;
+  stickEl.setPointerCapture(e.pointerId);
+});
+stickEl.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== stickTouchId) return;
+  const r = stickEl.getBoundingClientRect();
+  const dx = THREE.MathUtils.clamp((e.clientX - (r.left + r.width / 2)) / 36, -1, 1);
+  const dy = THREE.MathUtils.clamp((e.clientY - (r.top + r.height / 2)) / 36, -1, 1);
+  walk.stickX = dx; walk.stickY = dy;
+  knobEl.style.transform = `translate(${dx * 30}px, ${dy * 30}px)`;
+});
+const resetStick = () => {
+  stickTouchId = null; walk.stickX = 0; walk.stickY = 0;
+  knobEl.style.transform = 'translate(0, 0)';
+};
+stickEl.addEventListener('pointerup', resetStick);
+stickEl.addEventListener('pointercancel', resetStick);
+
+document.getElementById('btn-walk-up').addEventListener('click', () => {
+  walk.floor = 1; walk.pos.set(-5.5, 19.6, 12.5); walk.yaw = -0.35; syncWalkCamera();
+});
+document.getElementById('btn-walk-down').addEventListener('click', () => {
+  walk.floor = 0; walk.pos.set(0, 5.9, 15.0); walk.yaw = 0; syncWalkCamera();
+});
+
+// ============================================================================
+// UI INTERACTIONS: CARDS, DRAWERS & DOCK CONTROLS
+// ============================================================================
+function openInfoCard(id) {
+  const hs = HOTSPOTS.find((h) => h.id === id);
+  if (!hs) return;
+  state.activeCardId = id;
+  document.querySelectorAll('.hotspot-pin').forEach((el) => el.classList.remove('active'));
+  hotspotEls.get(id)?.classList.add('active');
+
+  const tierEl = document.getElementById('info-card-tier');
+  tierEl.className = `tier tier-${hs.tier}`;
+  tierEl.textContent = hs.tierLabel;
+  document.getElementById('info-card-title').textContent = hs.title;
+  document.getElementById('info-card-body').innerHTML = hs.body;
+  document.getElementById('info-card-src').textContent = hs.source;
+
+  const actBtn = document.getElementById('info-card-action');
+  if (hs.actionLabel && hs.actionFn) {
+    actBtn.textContent = hs.actionLabel;
+    actBtn.style.display = 'inline-block';
+    actBtn.onclick = hs.actionFn;
+  } else {
+    actBtn.style.display = 'none';
+  }
+  document.getElementById('info-card').classList.add('visible');
+}
+
+function closeInfoCard() {
+  state.activeCardId = null;
+  document.getElementById('info-card').classList.remove('visible');
+  document.querySelectorAll('.hotspot-pin').forEach((el) => el.classList.remove('active'));
+}
+document.getElementById('info-card-close').addEventListener('click', closeInfoCard);
+
+function openDrawer(key) {
+  const drawer = document.getElementById('drawer');
+  if (state.activeDrawer === key && drawer.classList.contains('open')) {
+    closeDrawer(); return;
+  }
+  const d = DRAWER_CONTENT[key];
+  if (!d) return;
+  state.activeDrawer = key;
+  document.getElementById('drawer-title').textContent = d.title;
+  document.getElementById('drawer-body').innerHTML = d.html;
+  drawer.classList.add('open');
+  drawer.setAttribute('aria-hidden', 'false');
+  document.querySelectorAll('#folio-tabs .folio-btn').forEach((b) => b.classList.toggle('active', b.dataset.drawer === key));
+}
+
+function closeDrawer() {
+  state.activeDrawer = null;
+  const drawer = document.getElementById('drawer');
+  drawer.classList.remove('open');
+  drawer.setAttribute('aria-hidden', 'true');
+  document.querySelectorAll('#folio-tabs .folio-btn').forEach((b) => b.classList.remove('active'));
+}
+
+document.querySelectorAll('#folio-tabs .folio-btn').forEach((b) => {
+  b.addEventListener('click', () => openDrawer(b.dataset.drawer));
+});
+document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+
+// Masthead compact toggle
+document.getElementById('btn-masthead-toggle').addEventListener('click', (e) => {
+  const m = document.getElementById('masthead');
+  m.classList.toggle('compact');
+  e.target.textContent = m.classList.contains('compact') ? '+' : '\u2212';
+});
+
+// Era buttons
+document.querySelectorAll('#grp-era .btn').forEach((b) => {
+  b.addEventListener('click', () => applyEra(b.dataset.era));
+});
+
+// Cutaway buttons & Peel slider
+document.querySelectorAll('#grp-cut .btn').forEach((b) => {
+  b.addEventListener('click', () => setCutaway(b.dataset.cut));
+});
+document.getElementById('peel-slider').addEventListener('input', (e) => {
+  const pct = Number(e.target.value);
+  state.peelAmount = pct / 100;
+  document.getElementById('peel-readout').textContent = `${pct}% peeled`;
+  applyCutawayVisuals();
+});
+
+// Camera Views
+document.querySelectorAll('#grp-views .btn').forEach((b) => {
+  b.addEventListener('click', () => jumpToView(b.dataset.view));
+});
+
+// Mode toggles
+document.getElementById('btn-orbit').addEventListener('click', () => setMode('orbit'));
+document.getElementById('btn-walk').addEventListener('click', () => setMode('walk'));
+
+// Exhibit toggles
+document.getElementById('btn-hotspots').addEventListener('click', (e) => {
+  state.showHotspots = !state.showHotspots;
+  e.target.classList.toggle('active', state.showHotspots);
+});
+document.getElementById('btn-people').addEventListener('click', (e) => {
+  state.showPeople = !state.showPeople;
+  e.target.classList.toggle('active', state.showPeople);
+  peopleGroup.visible = state.showPeople && (state.era === '1869' || state.era === '1890');
+});
+
+// Day / Dusk & Time slider
+document.getElementById('btn-daydusk').addEventListener('click', () => {
+  state.timeOfDay = state.isDusk ? 10.2 : 19.6;
+  document.getElementById('time-slider').value = state.timeOfDay;
+  updateLighting();
+});
+document.getElementById('time-slider').addEventListener('input', (e) => {
+  state.timeOfDay = parseFloat(e.target.value);
+  updateLighting();
+});
+
+// Mobile dock collapse toggle
+const dockEl = document.getElementById('dock');
+const mobToggle = document.getElementById('dock-toggle-mobile');
+mobToggle.addEventListener('click', () => {
+  dockEl.classList.toggle('mobile-collapsed');
+  mobToggle.textContent = dockEl.classList.contains('mobile-collapsed') ? 'Controls \u25b4' : 'Controls \u25be';
+});
+
+// ============================================================================
+// 3D LABEL PROJECTION & MAIN ANIMATION LOOP
+// ============================================================================
+const projVec = new THREE.Vector3();
+
+function projectToScreen(worldPos, el) {
+  projVec.copy(worldPos).project(camera);
+  if (projVec.z > 1) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; return; }
+  const x = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+  const y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+  if (x < -40 || x > window.innerWidth + 40 || y < -40 || y > window.innerHeight + 40) {
+    el.style.opacity = '0'; el.style.pointerEvents = 'none'; return;
+  }
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.style.opacity = '1';
+  if (el.classList.contains('hotspot-pin')) el.style.pointerEvents = 'auto';
+}
+
+const adobeLabelPos = new THREE.Vector3(-8.5, 22.0, 21.8);
+const brickLabelPos = new THREE.Vector3();
+
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  state.clock += dt;
+
+  // Smooth camera preset animation
+  if (state.cameraAnim) {
+    const a = state.cameraAnim;
+    a.t = Math.min(1, a.t + dt / a.duration);
+    const ease = 1 - Math.pow(1 - a.t, 3);
+    camera.position.lerpVectors(a.startPos, a.endPos, ease);
+    controls.target.lerpVectors(a.startTarget, a.endTarget, ease);
+    if (a.t >= 1) state.cameraAnim = null;
+  }
+
+  if (state.mode === 'orbit') controls.update();
+  else updateWalk(dt);
+
+  // Gentle kerosene flame flicker in 1869 & 1890
+  if (state.era === '1869' || state.era === '1890') {
+    keroseneLampLights.forEach((pt, idx) => {
+      const base = pt.userData.baseIntensity || 14;
+      pt.intensity = base * (0.94 + 0.08 * Math.sin(state.clock * 7.2 + idx * 1.7) + 0.04 * Math.sin(state.clock * 15.1 + idx));
+    });
+  }
+
+  // Update 3D projected hotspot pins
+  const camInside = Math.abs(camera.position.x) < 14 && camera.position.z < 23 && camera.position.z > -22;
+  const showInteriorPins = camInside || state.cutaway === 'interior' || state.cutaway === 'xray';
+
+  HOTSPOTS.forEach((hs) => {
+    const el = hotspotEls.get(hs.id);
+    const eraMatch = hs.eras.includes(state.era);
+    const visible = state.showHotspots && eraMatch && (!hs.interior || showInteriorPins);
+    if (!visible) {
+      el.style.display = 'none';
+    } else {
+      el.style.display = 'flex';
+      projectToScreen(hs.pos, el);
+    }
+  });
+
+  // Update cutaway architectural layer tags
+  if (adobeTagEl.style.display !== 'none') {
+    projectToScreen(adobeLabelPos, adobeTagEl);
+    brickLabelPos.set(8.5, 25.0, 23.8 + brickFrontPlate.position.z);
+    projectToScreen(brickLabelPos, brickTagEl);
+  }
+
+  renderer.render(scene, camera);
+}
+
+// Resize handler
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Initialize Exhibit (supports optional ?era=1890&cut=peel&view=store&dusk=1 deep links)
+const params = new URLSearchParams(window.location.search);
+applyEra(ERAS[params.get('era')] ? params.get('era') : '1869');
+if (params.get('cut')) setCutaway(params.get('cut'));
+if (params.get('dusk') === '1') {
+  state.timeOfDay = 19.6;
+  document.getElementById('time-slider').value = state.timeOfDay;
+}
+if (params.get('view') && VIEWS[params.get('view')]) {
+  const v = VIEWS[params.get('view')];
+  camera.position.copy(v.pos);
+  controls.target.copy(v.target);
+  controls.update();
+}
+updateLighting();
+requestAnimationFrame(animate);
+setTimeout(() => document.getElementById('loader').classList.add('hidden'), 420);
+</script>
+</body>
+</html>
